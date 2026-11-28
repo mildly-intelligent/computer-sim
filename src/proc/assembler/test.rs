@@ -47,6 +47,21 @@ fn tokenize_pass3() {
     ]);
 }
 
+#[test]
+fn tokenize_pass4() {
+    let pass1 = tokenize::tokenize_pass1(ASM.to_string()).unwrap();
+    let pass2 = tokenize::tokenize_pass2(pass1).unwrap();
+    let pass3 = tokenize::tokenize_pass3(pass2).unwrap();
+
+    assert_eq!(tokenize::tokenize_pass4(pass3).unwrap(), vec![
+        Comment,
+        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
+        Op(Box::new(Instruction(InstructionSet::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
+        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
+        Op(Box::new(Instruction(InstructionSet::HLT)), Box::new(Operands0)),
+    ]);
+}
+
 // #[test]
 // fn tokenize() {
 //     assert_eq!(tokenize::tokenize(ASM.to_string()), vec![

@@ -1,11 +1,11 @@
 #[derive(Debug, PartialEq, Clone)]
-pub(super) enum Token<'a> {
-    Op(&'a Token<'a>, &'a Token<'a>),
+pub enum Token {
+    Op(Box<Token>, Box<Token>),
     Instruction(crate::proc::Instruction),
     Operands0,
-    Operands1(&'a Token<'a>),
-    Operands2(&'a Token<'a>, &'a Token<'a>),
-    Operand(&'a Token<'a>),
+    Operands1(Box<Token>),
+    Operands2(Box<Token>, Box<Token>),
+    Operand(Box<Token>),
     Comment,
     Immediate(u16),
     Address(u16),
@@ -13,7 +13,25 @@ pub(super) enum Token<'a> {
     Word(String),
     Unqualified(UnqualifiedToken),
 }
-impl<'a> TryFrom<UnqualifiedToken> for Token<'a> {
+impl Token {
+    pub fn is_operand(&self) -> bool {
+        match self {
+            Self::Op(_,_)         |
+            Self::Instruction(_)  |
+            Self::Operands0       |
+            Self::Operands1(_)    |
+            Self::Operands2(_,_)  |
+            Self::Operand(_)      |
+            Self::Comment         |
+            Self::Word(_)         |
+            Self::Unqualified(_) => false,
+            Self::Immediate(_)    |
+            Self::Address(_)      |
+            Self::Register(_)    => true,
+        }
+    }
+}
+impl TryFrom<UnqualifiedToken> for Token {
     type Error = super::Error;
 
     fn try_from(value: UnqualifiedToken) -> Result<Self, Self::Error> {
@@ -65,29 +83,6 @@ impl<'a> TryFrom<UnqualifiedToken> for Token<'a> {
     }
 }
 
-#[derive(Debug)]
-pub enum LeafToken {
-    Comment,
-    Immediate(u16),
-    Address(u16),
-    Register(u8),
-    Word(String),
-    Unqualified(UnqualifiedToken),
-}
-impl<'a> From<Token<'a>> for LeafToken {
-    fn from(value: Token) -> Self {
-        match value {
-            Token::Comment =>             Self::Comment,
-            Token::Immediate(imm) => Self::Immediate(imm),
-            Token::Address(adr) =>   Self::Address(adr),
-            Token::Register(reg) =>   Self::Register(reg),
-            Token::Word(word) =>  Self::Word(word),
-            Token::Unqualified(uq) => Self::Unqualified(uq),
-            _ => panic!("Token '{value:#?}' is not a leaf"),
-        }
-    }
-}
-
 #[derive(Debug, PartialEq, Clone)]
 pub enum UnqualifiedToken {
     Instruction(String),
@@ -119,7 +114,7 @@ impl TryFrom<String> for UnqualifiedToken {
 /// First pass of the tokenization process.
 /// 
 /// Separates out [comments](Token::Comment) and splits lines into individual [words](Token::Word) (separates by space)
-pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token<'a>>, super::Error> {
+pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token>, super::Error> {
     let lines = asm.split('\n').collect::<Vec<_>>();
     let mut tokens = Vec::new();
 
@@ -144,7 +139,7 @@ pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token<'a>>, super::E
 /// Second pass of the tokenization process
 /// 
 /// Converts [Token::Word] into unqualified tokens. See [UnqualifiedToken] for a description on what that means
-pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token<'a>>) -> Result<Vec<Token<'a>>, super::Error> {
+pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super::Error> {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -160,7 +155,7 @@ pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token<'a>>) -> Result<Vec<Token<'a>
 /// Third pass of the tokenization process
 /// 
 /// Converts the [unqualified](UnqualifiedToken) tokens into qualified tokens. 
-pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token<'a>>) -> Result<Vec<Token<'a>>, super::Error> {
+pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super::Error> {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -177,32 +172,58 @@ pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token<'a>>) -> Result<Vec<Token<'a>
 /// 
 /// Turns the flattened token list into a tree.
 /// ## Examples
-/// ```
-///     use Token::*;
+/// ```ignore
 ///     let start = vec![Instruction(0x13), Register(0), Immediate(6)];
-///     assert_eq!(tokenize_pass4(start).unwrap(), vec![Op(&Instruction(0x13)), &Operands(vec![&Operand(&Register(0)), &Operand(&Immediate(6))])]);
+///     // For illustrative purposes, things that would be wrapped in a `Box::new` have been replaced with a reference
+///     assert_eq!(tokenize_pass4(start).unwrap(), vec![Op(&Instruction(0x13)), &Operands2(&Operand(&Register(0)), &Operand(&Immediate(6)))]);
 /// ```
-pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token<'a>>) -> Result<Vec<Token<'a>>, super::Error> {
+pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super::Error> {
     let mut tokens_out = Vec::new();
     
-    let i = 0;
+    let mut i = 0;
     while i < tokens.len() {
         let token = &tokens[i];
 
-        let tmp = match token {
-            Token::Instruction(op) => Ok({
+        tokens_out.push(match token {
+            Token::Instruction(op) => {
                 match op.clone().num_args() {
-                    0 => Token::Op(&token, &Token::Operands0),
-                    1 => Token::Op(&token, &Token::Operands1(&Token::Operand(&tokens[i+1]))),
-                    2 => Token::Op(&token, &Token::Operands2(&Token::Operand(&tokens[i+1]), &Token::Operand(&tokens[i+2]))),
+                    0 => {
+                        Ok(Token::Op(Box::new(token.clone()), Box::new(Token::Operands0)))
+                    },
+                    1 => {
+                        i+=1;
+                        let operand = if !&tokens[i].is_operand() {
+                            Err(super::Error::NotAnOperand(token.clone()))
+                        } else {
+                            Ok(Box::new(Token::Operand(Box::new(tokens[i].clone()))))
+                        }?;
+                        Ok(Token::Op(Box::new(token.clone()), Box::new(Token::Operands1(operand))))
+                    },
+                    2 => {
+                        i+=1;
+                        let operand1 = if !&tokens[i].is_operand() {
+                            Err(super::Error::NotAnOperand(token.clone()))
+                        } else {
+                            Ok(Box::new(Token::Operand(Box::new(tokens[i].clone()))))
+                        }?;
+
+                        i+=1;
+                        let operand2 = if !&tokens[i].is_operand() {
+                            Err(super::Error::NotAnOperand(token.clone()))
+                        } else {
+                            Ok(Box::new(Token::Operand(Box::new(tokens[i].clone()))))
+                        }?;
+
+                        Ok(Token::Op(Box::new(token.clone()), Box::new(Token::Operands2(operand1, operand2))))
+                    },
                     _ => panic!("unreachable"),
                 }
-            }),
+            },
             Token::Comment => Ok(token.clone()),
-            _ => Err(super::Error::SyntaxError(token.clone().into())),
-        };
+            _ => Err(super::Error::SyntaxError(token.clone())),
+        }?);
 
-        dbg!(tmp);
+        i+=1;
     }
 
     Ok(tokens_out)
