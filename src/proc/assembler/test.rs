@@ -1,5 +1,6 @@
 
-use super::tokenize::{self, Token::*, UnqualifiedToken as uq};
+use super::tokenize::{self, Token::{self, *}, UnqualifiedToken as uq};
+use crate::proc::assembler::Error;
 use crate::proc::Instruction as InstructionSet;
 
 const ASM: &'static str = "
@@ -8,6 +9,48 @@ const ASM: &'static str = "
     ADD 0x0050
     MOV $0x5009 %bx ; test
     HLT";
+
+#[test]
+fn to_unqualified() {
+    assert_eq!(uq::try_from(String::from("MOV")).unwrap(), uq::Instruction(String::from("MOV")));
+
+    assert_eq!(uq::try_from(String::from("$0x5022")).unwrap(), uq::Address(String::from("5022")));
+    assert_eq!(uq::try_from(String::from("%ax")).unwrap(), uq::Register(String::from("ax")));
+    // Not a real register but should still pass into unqualified
+    assert_eq!(uq::try_from(String::from("%fx")).unwrap(), uq::Register(String::from("fx")));
+
+    assert_eq!(uq::try_from(String::from("0x5022")).unwrap(), uq::ImmediateHex(String::from("5022")));
+    // Not a valid number but should still pass into unqualified
+    assert_eq!(uq::try_from(String::from("0x55022")).unwrap(), uq::ImmediateHex(String::from("55022")));
+    assert_eq!(uq::try_from(String::from("64")).unwrap(), uq::Immediate(String::from("64")));
+}
+
+#[test]
+fn to_unqualified_fail() {
+    assert_eq!(uq::try_from(String::from("fds7df")).unwrap_err(), Error::InvalidWord(String::from("fds7df")));
+    assert_eq!(uq::try_from(String::from("^ax")).unwrap_err(), Error::InvalidWord(String::from("^ax")));
+}
+
+#[test]
+fn to_qualified() {
+    assert_eq!(Token::try_from(uq::Instruction(String::from("MOV"))).unwrap(), Instruction(InstructionSet::MOV));
+
+    assert_eq!(Token::try_from(uq::Address(String::from("5022"))).unwrap(), Operand(Box::new(Address(0x5022))));
+    assert_eq!(Token::try_from(uq::Register(String::from("ax"))).unwrap(), Operand(Box::new(Register(0))));
+
+    assert_eq!(Token::try_from(uq::ImmediateHex(String::from("5A22"))).unwrap(), Operand(Box::new(Immediate(0x5A22))));
+    assert_eq!(Token::try_from(uq::Immediate(String::from("64"))).unwrap(), Operand(Box::new(Immediate(64))));
+}
+
+#[test]
+fn to_qualified_fail() {
+    assert_eq!(Token::try_from(uq::Instruction(String::from("FJI"))).unwrap_err(), Error::UnknownInstruction(String::from("FJI")));
+    assert_eq!(Token::try_from(uq::Register(String::from("fx"))).unwrap_err(), Error::UnknownRegister(String::from("fx")));
+    assert_eq!(Token::try_from(uq::Immediate(String::from("78534989"))).unwrap_err(), Error::NumericOverflow(String::from("78534989")));
+    assert_eq!(Token::try_from(uq::Immediate(String::from("783h9"))).unwrap_err(), Error::NumericParseError(String::from("783h9")));
+    assert_eq!(Token::try_from(uq::ImmediateHex(String::from("63266"))).unwrap_err(), Error::NumericOverflow(String::from("0x63266")));
+    assert_eq!(Token::try_from(uq::ImmediateHex(String::from("63*6"))).unwrap_err(), Error::HexParseError(String::from("0x63*6")));
+}
 
 #[test]
 fn tokenize_pass1() {
@@ -40,9 +83,9 @@ fn tokenize_pass3() {
 
     assert_eq!(tokenize::tokenize_pass3(pass2).unwrap(), vec![
         Comment,
-        Instruction(InstructionSet::MOV), Register(0), Immediate(6),
-        Instruction(InstructionSet::ADD), Immediate(0x0050),
-        Instruction(InstructionSet::MOV), Address(0x5009), Register(1), Comment,
+        Instruction(InstructionSet::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Immediate(6))),
+        Instruction(InstructionSet::ADD), Operand(Box::new(Immediate(0x0050))),
+        Instruction(InstructionSet::MOV), Operand(Box::new(Address(0x5009))), Operand(Box::new(Register(1))), Comment,
         Instruction(InstructionSet::HLT),
     ]);
 }
@@ -62,13 +105,25 @@ fn tokenize_pass4() {
     ]);
 }
 
-// #[test]
-// fn tokenize() {
-//     assert_eq!(tokenize::tokenize(ASM.to_string()), vec![
-//         Comment,
-//         Op(&Instruction(0x13), vec![&Operand(&Register(0)), &Operand(&Immediate(6))]),
-//         Op(&Instruction(0x0A), vec![&Operand(&Immediate(0x0050))]),
-//         Op(&Instruction(0x13), vec![&Address(0x5009), &Operand(&Register(1))]), Comment,
-//         Op(&Instruction(0x01), vec![])
-//     ]);
-// }
+#[test]
+fn tokenize_pass4_fail() {
+    assert_eq!(
+        tokenize::tokenize_pass4(vec![Instruction(InstructionSet::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Register(0))), Operand(Box::new(Register(0)))]).unwrap_err(),
+        Error::SyntaxError(Operand(Box::new(Register(0))))
+    );
+    assert_eq!(
+        tokenize::tokenize_pass4(vec![Instruction(InstructionSet::MOV), Operand(Box::new(Register(0))), Instruction(InstructionSet::MOV)]).unwrap_err(),
+        Error::NotAnOperand(Instruction(InstructionSet::MOV))
+    );
+}
+
+#[test]
+fn tokenize() {
+    assert_eq!(tokenize::tokenize(ASM.to_string()).unwrap(), vec![
+        Comment,
+        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
+        Op(Box::new(Instruction(InstructionSet::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
+        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
+        Op(Box::new(Instruction(InstructionSet::HLT)), Box::new(Operands0)),
+    ]);
+}

@@ -1,5 +1,5 @@
 #[derive(Debug, PartialEq, Clone)]
-pub enum Token {
+pub(super) enum Token {
     Op(Box<Token>, Box<Token>),
     Instruction(crate::proc::Instruction),
     Operands0,
@@ -35,7 +35,7 @@ impl TryFrom<UnqualifiedToken> for Token {
     type Error = super::Error;
 
     fn try_from(value: UnqualifiedToken) -> Result<Self, Self::Error> {
-        match value {
+        let token = match value {
             UnqualifiedToken::Instruction(op) => {
                 crate::proc::Instruction::try_from(op)
                     .and_then(|a| Ok(Token::Instruction(a)))
@@ -79,12 +79,18 @@ impl TryFrom<UnqualifiedToken> for Token {
                     _ => Err(super::Error::UnknownRegister(reg)),
                 }
             },
-        }
+        }?;
+
+        Ok(if token.is_operand() {
+            Token::Operand(Box::new(token))
+        } else {
+            token
+        })
     }
 }
 
 #[derive(Debug, PartialEq, Clone)]
-pub enum UnqualifiedToken {
+pub(super) enum UnqualifiedToken {
     Instruction(String),
     Immediate(String),
     ImmediateHex(String),
@@ -192,26 +198,26 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
                     },
                     1 => {
                         i+=1;
-                        let operand = if !&tokens[i].is_operand() {
+                        let operand = if !matches!(tokens[i], Token::Operand(_)) {
                             Err(super::Error::NotAnOperand(token.clone()))
                         } else {
-                            Ok(Box::new(Token::Operand(Box::new(tokens[i].clone()))))
+                            Ok(Box::new(tokens[i].clone()))
                         }?;
                         Ok(Token::Op(Box::new(token.clone()), Box::new(Token::Operands1(operand))))
                     },
                     2 => {
                         i+=1;
-                        let operand1 = if !&tokens[i].is_operand() {
+                        let operand1 = if !matches!(tokens[i], Token::Operand(_)) {
                             Err(super::Error::NotAnOperand(token.clone()))
                         } else {
-                            Ok(Box::new(Token::Operand(Box::new(tokens[i].clone()))))
+                            Ok(Box::new(tokens[i].clone()))
                         }?;
 
                         i+=1;
-                        let operand2 = if !&tokens[i].is_operand() {
+                        let operand2 = if !matches!(tokens[i], Token::Operand(_)) {
                             Err(super::Error::NotAnOperand(token.clone()))
                         } else {
-                            Ok(Box::new(Token::Operand(Box::new(tokens[i].clone()))))
+                            Ok(Box::new(tokens[i].clone()))
                         }?;
 
                         Ok(Token::Op(Box::new(token.clone()), Box::new(Token::Operands2(operand1, operand2))))
@@ -227,4 +233,12 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
     }
 
     Ok(tokens_out)
+}
+
+pub fn tokenize(asm: String) -> Result<Vec<Token>, super::Error> {
+    let pass1 = tokenize_pass1(asm)?;
+    let pass2 = tokenize_pass2(pass1)?;
+    let pass3 = tokenize_pass3(pass2)?;
+    let pass4 = tokenize_pass4(pass3)?;
+    Ok(pass4)
 }
