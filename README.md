@@ -1,11 +1,12 @@
 # Computer sim
 A simulation of a 16-bit computer running on a custom assembly
+Made for [Terra](https://terra.hackclub.com/)!
 This project was made without the use of generative AI
 
-## Features
+## What
 
 - Functional assembler
-  - Complete with 4 accessable general purpose registers
+  - Complete with 4 accessible general purpose registers
   - 16-bit memory addressing
   - Labels
   - Custom instruction set
@@ -37,3 +38,8 @@ Output:
 0x13 0b01_01 0x01 0x02
 0x14 0b11_00 0x0A00
 ```
+
+## Why
+
+I've always been fascinated with computer internals (one of my ideas this week was [LFS](https://www.linuxfromscratch.org/) or an OS of some kind) and I've actually tried simulating a computer before a *while* back (I didn't abhor AI back then so it was quite sloppy) and I thought it would be fun to simulate one.
+This project has also helped me a ton in learning Rust. My code here is probably 5x better than my code a couple weeks ago and there was much less brute-forcing references (I hate references)
