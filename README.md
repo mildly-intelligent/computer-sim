@@ -43,3 +43,10 @@ Output:
 
 I've always been fascinated with computer internals (one of my ideas this week was [LFS](https://www.linuxfromscratch.org/) or an OS of some kind) and I've actually tried simulating a computer before a *while* back (I didn't abhor AI back then so it was quite sloppy) and I thought it would be fun to simulate one.
 This project has also helped me a ton in learning Rust. My code here is probably 5x better than my code a couple weeks ago and there was much less brute-forcing references (I hate references)
+
+## How to use
+
+- Download the `.zip` file from the [release](https://github.com/mildly-intelligent/computer-sim/releases/tag/v1.0) and extract it.
+- The `assembly` file *should* be executable
+  - If not, run the command `chmod +x ./assembly` in the directory with the file
+- Simply run the executable with a filepath to some assembly (examples are provided in the `.zip`)
