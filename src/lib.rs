@@ -6,4 +6,6 @@ pub mod cpu;
 pub mod proc;
 
 pub mod prelude {
+    pub use crate::cpu::Cpu;
+    pub use crate::proc::assembler::assemble;
 }
