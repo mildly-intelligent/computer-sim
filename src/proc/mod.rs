@@ -3,9 +3,15 @@ pub mod assembler;
 
 use crate::cpu::{Cpu, Value, Value16};
 
+/// The argument(s) to an instruction. Stores 0/1/2 values.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Args(pub Option<Value>, pub Option<Value>);
 impl Args {
+    /// Tries to create a new value. Will fail if one tries to set `arg2` but not `arg1`
+    /// ## Example
+    /// ```should_panic
+    /// computer::proc::Args::try_new(None, Some(computer::cpu::Value::Imm(0))).unwrap();
+    /// ```
     pub fn try_new(arg1: Option<Value>, arg2: Option<Value>) -> Result<Self, ()> {
         if arg1.is_none() && arg2.is_some() {
             Err(())
@@ -14,6 +20,12 @@ impl Args {
         }
     }
 
+    /// Gets the number of arguments in the group.
+    /// ## Example
+    /// ```
+    /// let args = computer::proc::Args::try_new(Some(computer::cpu::Value::Imm(0)), None).unwrap();
+    /// assert_eq!(args.num(), 1);
+    /// ```
     pub fn num(&self) -> usize {
         [&self.0, &self.1].iter()
             .cloned()
@@ -21,6 +33,12 @@ impl Args {
             .count()
     }
 
+    /// Gets the types of the two arguments as a 4-bit chunk
+    /// ## Example
+    /// ```
+    /// let args = computer::proc::Args::try_new(Some(computer::cpu::Value::Imm(0)), Some(computer::cpu::Value::Reg(0))).unwrap();
+    /// assert_eq!(args.get_types(), 0b0000_1101);
+    /// ```
     pub fn get_types(&self) -> u8 {
         let a: u8 = match &self.0 {
             None => 0b00,
@@ -55,6 +73,7 @@ impl<'a> Into<(Option<(u8, u8)>, Option<(u8, u8)>)> for Args {
     }
 }
 
+/// Enumeration of the instruction set
 #[derive(Debug, PartialEq, Clone)]
 pub enum Instruction {
     DEC =  0x00,
@@ -78,7 +97,6 @@ pub enum Instruction {
     XOR =  0x12,
     MOV =  0x13,
 }
-
 impl Instruction {
     pub fn get_opcode(self) -> u8 {
         self as isize as u8
@@ -164,12 +182,16 @@ impl TryFrom<String> for Instruction {
     }
 }
 
+/// A struct containing a function call
 #[derive(Debug, PartialEq)]
 pub struct InstructionCall {
+    /// The instruction to call
     pub instruction: Instruction,
+    /// The operands to call it with
     pub args: Args,
 }
 impl InstructionCall {
+    /// Tries to create a new call, will return [Err] for the same reasons as [Args::try_new]
     pub fn try_new(instruction: Instruction, arg1: Option<Value>, arg2: Option<Value>) -> Result<Self, ()> {
         Ok(Self {
             instruction,
@@ -177,6 +199,7 @@ impl InstructionCall {
         })
     }
 
+    /// Gets the byte string for the full call
     pub fn as_bytes(&self) -> Vec<u8> {
         let (arg1, arg2) = &self.args.clone().into();
         let mut bytes = vec![self.instruction.clone().get_opcode(), self.args.get_types()];
@@ -210,6 +233,7 @@ impl InstructionCall {
         bytes
     }
 
+    /// Runs the instruction on the CPU
     pub fn run(self, cpu: &mut Cpu) {
         self.instruction.get_func()(cpu, self.args)
     }

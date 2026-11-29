@@ -6,5 +6,4 @@ pub mod cpu;
 pub mod proc;
 
 pub mod prelude {
-    pub use crate::memory;
 }

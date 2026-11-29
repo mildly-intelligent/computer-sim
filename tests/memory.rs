@@ -1,5 +1,5 @@
 use computer::prelude::*;
-use memory::*;
+use computer::memory::*;
 
 #[test]
 fn register_create_1() {
@@ -43,11 +43,11 @@ fn ram_store_3() {
 }
 
 #[test]
-fn ram_store_reg_1() {
+fn ram_store_word_1() {
     let mut ram = Ram::default();
 
     let reg: Box<Register> = Box::new(Register::from(0x3F6A));
-    ram.store_reg(0x38A2, reg.clone());
+    ram.store_word(0x38A2, computer::cpu::Value16::from(*reg.clone()));
     // Make sure it doesn't expand past limits
     assert_eq!(ram.get(0x38A2-1), 0x00);
     assert_eq!(ram.get(0x38A2), reg.low);
@@ -56,11 +56,11 @@ fn ram_store_reg_1() {
     assert_eq!(ram.get(0x38A2+2), 0x00);
 }
 #[test]
-fn ram_store_reg_2() {
+fn ram_store_word_2() {
     let mut ram = Ram::default();
 
     let reg: Box<Register> = Box::new(Register::from(0x1112));
-    ram.store_reg(0x7E39, reg.clone());
+    ram.store_word(0x7E39, computer::cpu::Value16::from(*reg.clone()));
     // Make sure it doesn't expand past limits
     assert_eq!(ram.get(0x7E39-1), 0x00);
     assert_eq!(ram.get(0x7E39), reg.low);
@@ -69,11 +69,11 @@ fn ram_store_reg_2() {
     assert_eq!(ram.get(0x7E39+2), 0x00);
 }
 #[test]
-fn ram_store_reg_3() {
+fn ram_store_word_3() {
     let mut ram = Ram::default();
 
     let reg: Box<Register> = Box::new(Register::from(0x53C7));
-    ram.store_reg(0x0146, reg.clone());
+    ram.store_word(0x0146, computer::cpu::Value16::from(*reg.clone()));
     // Make sure it doesn't expand past limits
     assert_eq!(ram.get(0x0146-1), 0x00);
     assert_eq!(ram.get(0x0146), reg.low);
@@ -87,9 +87,9 @@ fn ram_load_1() {
     let mut ram = Ram::default();
     
     let reg1: Box<Register> = Box::new(Register::from(0x3F6A));
-    ram.store_reg(0x38A2, reg1);
+    ram.store_word(0x38A2, computer::cpu::Value16::from(*reg1.clone()));
 
-    let mut reg2 = Register::new();
+    let mut reg2 = Register::default();
     ram.load_reg(0x38A2, &mut reg2);
 
     assert_eq!(u16::from(reg2), 0x3F6A);
@@ -99,9 +99,9 @@ fn ram_load_2() {
     let mut ram = Ram::default();
     
     let reg1: Box<Register> = Box::new(Register::from(0x1112));
-    ram.store_reg(0x7E39, reg1);
+    ram.store_word(0x7E39, computer::cpu::Value16::from(*reg1.clone()));
 
-    let mut reg2 = Register::new();
+    let mut reg2 = Register::default();
     ram.load_reg(0x7E39, &mut reg2);
 
     assert_eq!(u16::from(reg2), 0x1112);

@@ -1,3 +1,5 @@
+use crate::cpu::Value16;
+
 /// Number of bytes in ram.
 /// Large enough to be accessed with a 16-bit address
 pub const SIZE: usize = 2usize.pow(16)-1;
@@ -7,33 +9,67 @@ pub const SIZE: usize = 2usize.pow(16)-1;
 pub struct Ram([u8; SIZE]);
 impl Ram {
     /// Gets the byte at `addr`
+    /// ## Example
+    /// ```
+    /// let mut ram = computer::memory::Ram::default();
+    /// ram.store(0x0050, 0x42);
+    /// assert_eq!(ram.get(0x0050), 0x42);
+    /// ```
     pub fn get(&self, addr: u16) -> u8 {
         self.0[addr as usize]
     }
 
-    /// Gets the 16-bit value at `addr`
-    pub fn getw(&self, addr: u16) -> u16 {
+    /// Gets the 16-bit value at `addr` (little-endian)
+    /// ## Example
+    /// ```
+    /// let mut ram = computer::memory::Ram::default();
+    /// ram.store(0x0050, 0x42);
+    /// ram.store(0x0051, 0x37);
+    /// assert_eq!(ram.get_word(0x0050), 0x4237);
+    /// ```
+    pub fn get_word(&self, addr: u16) -> u16 {
         ((self.0[addr as usize] as u16) << 8) + self.0[addr as usize + 1] as u16
     }
 
     /// Reads two-byte value at `addr` into the register `reg`
+    #[deprecated]
     pub fn load_reg(&self, addr:u16, reg: &mut Register) {
         reg.low = self.get(addr);
         reg.high = self.get(addr+1);
     }
 
     /// Stores a byte `value` at some `addr`
+    /// ## Example
+    /// ```
+    /// let mut ram = computer::memory::Ram::default();
+    /// ram.store(0x0050, 0x42);
+    /// assert_eq!(ram.get(0x0050), 0x42);
+    /// ```
     pub fn store(&mut self, addr: u16, value: u8) {
         self.0[addr as usize] = value;
     }
 
-    /// Stores a two-byte register `value` at `addr`
-    pub fn store_reg(&mut self, addr: u16, value: Box<Register>) {
+    /// Stores a two-byte `value` at `addr`
+    /// ## Example
+    /// ```
+    /// let mut ram = computer::memory::Ram::default();
+    /// ram.store_word(0x0050, computer::cpu::Value16::from(0x4237));
+    /// assert_eq!(ram.get(0x0050), 0x37);
+    /// assert_eq!(ram.get(0x0051), 0x42);
+    /// ```
+    pub fn store_word(&mut self, addr: u16, value: Value16) {
         self.0[addr as usize] = value.low;
         self.0[addr as usize + 1] = value.high;
     }
 
     /// Gets an ASCII string representation of the RAM
+    /// ## Example
+    /// ```
+    /// let mut ram = computer::memory::Ram::default();
+    /// ram.store(0x0000, b':');
+    /// ram.store(0x0001, b'3');
+    /// unsafe { assert_eq!(&ram.as_str()[0..2], ":3"); }
+    /// ```
     pub unsafe fn as_str(&self) -> &str {
         unsafe { str::from_utf8_unchecked(&self.0) }
     }
@@ -52,20 +88,25 @@ impl std::fmt::Display for Ram {
 
 // #region Registers
 /// A two-byte value
-#[derive(Clone, Copy)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub struct Register {
+    /// Index of the register in the CPU.
+    /// Example: `%ax` = `0`
     pub index: u8,
+    /// High byte in the register
     pub high: u8,
+    /// Low byte in the register
     pub low: u8,
 }
 impl Register {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// Gets the bytes in little-endian form
+    /// ## Example
+    /// ```
+    /// let ax = computer::memory::Register { index: 0, high: 0x42, low: 0x37 };
+    /// assert_eq!(ax.raw(), 0x3742);
+    /// ```
     pub fn raw(self) -> u16 {
-        self.low as u16 * 0x100 + self.high as u16
+        ((self.low as u16) << 8) + self.high as u16
     }
 }
 impl std::fmt::Display for Register {

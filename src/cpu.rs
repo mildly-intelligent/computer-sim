@@ -15,6 +15,22 @@ pub struct Value16 {
     pub high: u8,
     pub low: u8,
 }
+impl From<u16> for Value16 {
+    fn from(value: u16) -> Self {
+        Self {
+            high: ((value & 0xFF00) >> 8) as u8,
+            low: (value & 0x00FF) as u8,
+        }
+    }
+}
+impl From<Register> for Value16 {
+    fn from(value: Register) -> Self {
+        Self {
+            high: ((u16::from(value) & 0xFF00) >> 8) as u8,
+            low: (u16::from(value) & 0x00FF) as u8,
+        }
+    }
+}
 impl From<&Value> for Value16 {
     fn from(value: &Value) -> Self {
         match value {
@@ -51,10 +67,15 @@ pub struct Cpu {
     /// Program state
     pub flag: Register,
 }
-
 #[allow(non_snake_case)]
 #[allow(unused)]
 impl Cpu {
+    /// Gets the CPU's nth register
+    /// ## Example
+    /// ```
+    /// let cpu = computer::cpu::Cpu::default();
+    /// assert_eq!(*cpu.get_reg(2), cpu.cx);
+    /// ```
     pub fn get_reg(&self, index: u8) -> Box<Register> {
         match index {
             0 => Box::new(self.ax),
@@ -76,7 +97,7 @@ impl Cpu {
 
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.getw(adr),
+            Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
         } as u32;
         let r = u16::from(self.ax) as u32;
@@ -100,7 +121,7 @@ impl Cpu {
 
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.getw(adr),
+            Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
         } as u32;
         let r = u16::from(self.ax) as u32;
@@ -133,7 +154,7 @@ impl Cpu {
             },
             Value::Adr(adr) => {
                 match b {
-                    Value::Reg(regB) => self.ram.store_reg(adr, self.get_reg(regB)),
+                    Value::Reg(regB) => self.ram.store_word(adr, Value16::from(*self.get_reg(regB))),
                     Value::Adr(_) => panic!("Second argument to MOV cannot be an address in memory"),
                     Value::Imm(imm) => todo!(),
                 }
@@ -146,7 +167,7 @@ impl Cpu {
 
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.getw(adr),
+            Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
         } as u32;
         let r = u16::from(self.ax) as u32;
@@ -186,7 +207,7 @@ impl Cpu {
         // this may not work i literally just swapped + to - and it might've broken things
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.getw(adr),
+            Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
         } as u32;
         let r = u16::from(self.ax) as u32;
@@ -200,5 +221,19 @@ impl Cpu {
     }
     pub fn XOR(&mut self, args: Args) {
         let a = args.0.expect("Wrong number of arguments");
+    }
+}
+impl Default for Cpu {
+    fn default() -> Self {
+        Self {
+            ram: Default::default(),
+            ax: Default::default(),
+            bx: Default::default(),
+            cx: Default::default(),
+            dx: Default::default(),
+            sp: Default::default(),
+            ip: Default::default(),
+            flag: Default::default(),
+        }
     }
 }
