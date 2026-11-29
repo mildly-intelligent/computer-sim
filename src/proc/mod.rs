@@ -3,7 +3,7 @@ pub mod assembler;
 
 use crate::cpu::{Cpu, Value, Value16};
 
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Args(pub Option<Value>, pub Option<Value>);
 impl Args {
     pub fn try_new(arg1: Option<Value>, arg2: Option<Value>) -> Result<Self, ()> {
@@ -164,6 +164,7 @@ impl TryFrom<String> for Instruction {
     }
 }
 
+#[derive(Debug, PartialEq)]
 pub struct InstructionCall {
     pub instruction: Instruction,
     pub args: Args,
@@ -178,12 +179,35 @@ impl InstructionCall {
 
     pub fn as_bytes(&self) -> Vec<u8> {
         let (arg1, arg2) = &self.args.clone().into();
+        let mut bytes = vec![self.instruction.clone().get_opcode(), self.args.get_types()];
         match self.args.num() {
-            0 => vec![self.instruction.clone().get_opcode(), self.args.get_types()],
-            1 => vec![self.instruction.clone().get_opcode(), self.args.get_types(), arg1.unwrap().0, arg1.unwrap().1],
-            2 => vec![self.instruction.clone().get_opcode(), self.args.get_types(), arg1.unwrap().0, arg1.unwrap().1, arg2.unwrap().0, arg2.unwrap().1],
+            0 => (),
+            1 => {
+                if let Value::Reg(reg) = self.args.0.clone().unwrap() {
+                    bytes.push(reg);
+                } else {
+                    bytes.push(arg1.unwrap().0);
+                    bytes.push(arg1.unwrap().1);
+                }
+            },
+            2 => {
+                if let Value::Reg(reg) = self.args.0.clone().unwrap() {
+                    bytes.push(reg);
+                } else {
+                    bytes.push(arg1.unwrap().0);
+                    bytes.push(arg1.unwrap().1);
+                }
+                if let Value::Reg(reg) = self.args.1.clone().unwrap() {
+                    bytes.push(reg);
+                } else {
+                    bytes.push(arg2.unwrap().0);
+                    bytes.push(arg2.unwrap().1);
+                }
+            },
             _ => panic!("unreachable"),
         }
+
+        bytes
     }
 
     pub fn run(self, cpu: &mut Cpu) {

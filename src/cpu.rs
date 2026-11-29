@@ -1,7 +1,7 @@
 use crate::{memory::{Flags, Ram, Register}, proc::Args};
 
 /// Contains the types that instructions can take
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     /// A register
     Reg(u8),
