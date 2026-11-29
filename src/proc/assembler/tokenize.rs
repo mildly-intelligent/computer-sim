@@ -1,3 +1,5 @@
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 #[derive(Debug, PartialEq, Clone)]
 pub(super) enum Token {
     Op(Box<Token>, Box<Token>),
@@ -7,9 +9,12 @@ pub(super) enum Token {
     Operands2(Box<Token>, Box<Token>),
     Operand(Box<Token>),
     Comment,
+    Blank,
     Immediate(u16),
     Address(u16),
     Register(u8),
+    NewLabel(u8),
+    Label(u8),
     Word(String),
     Unqualified(UnqualifiedToken),
 }
@@ -23,11 +28,14 @@ impl Token {
             Self::Operands2(_,_)  |
             Self::Operand(_)      |
             Self::Comment         |
+            Self::Blank           |
+            Self::NewLabel(_)     |
             Self::Word(_)         |
             Self::Unqualified(_) => false,
             Self::Immediate(_)    |
             Self::Address(_)      |
-            Self::Register(_)    => true,
+            Self::Register(_)     |
+            Self::Label(_)       => true,
         }
     }
 }
@@ -79,6 +87,16 @@ impl TryFrom<UnqualifiedToken> for Token {
                     _ => Err(super::Error::UnknownRegister(reg)),
                 }
             },
+            UnqualifiedToken::NewLabel(lbl) => {
+                let mut hasher = DefaultHasher::new();
+                lbl.hash(&mut hasher);
+                Ok(Self::NewLabel((hasher.finish() & 0x000000FF) as u8))
+            },
+            UnqualifiedToken::Label(lbl) => {
+                let mut hasher = DefaultHasher::new();
+                lbl.hash(&mut hasher);
+                Ok(Self::Label((hasher.finish() & 0x000000FF) as u8))
+            },
         }?;
 
         Ok(if token.is_operand() {
@@ -96,6 +114,8 @@ pub(super) enum UnqualifiedToken {
     ImmediateHex(String),
     Address(String),
     Register(String),
+    NewLabel(String),
+    Label(String),
 }
 impl TryFrom<String> for UnqualifiedToken {
     type Error = super::Error;
@@ -109,6 +129,10 @@ impl TryFrom<String> for UnqualifiedToken {
             Ok(Self::ImmediateHex(value.strip_prefix("0x").unwrap_or(&value).to_string()))
         } else if value.chars().all(char::is_numeric) {
             Ok(Self::Immediate(value))
+        } else if value.starts_with('_') && value.ends_with(':') {
+            Ok(Self::NewLabel(value.strip_circumfix('_', ':').unwrap_or(&value).to_string()))
+        } else if value.starts_with('_') {
+            Ok(Self::Label(value.strip_prefix('_').unwrap_or(&value).to_string()))
         } else if value.chars().all(char::is_alphabetic) {
             Ok(Self::Instruction(value))
         } else {
@@ -128,14 +152,15 @@ pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token>, super::Error
         let line = line.split(';').collect::<Vec<_>>();
         let has_comment = line.len() > 1;
 
-        let mut line = line[0]
+        let mut words = line[0]
             .trim()
             .split(' ')
             .filter(|a| *a != "")
             .map(|a| Token::Word(a.to_string()))
             .collect::<Vec<_>>();
 
-        tokens.append(&mut line);
+        if words.len() == 0 && !has_comment { tokens.push(Token::Blank); }
+        tokens.append(&mut words);
         if has_comment { tokens.push(Token::Comment); }
     }
 
@@ -225,6 +250,8 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
                     _ => panic!("unreachable"),
                 }
             },
+            Token::NewLabel(_) => Ok(token.clone()),
+            Token::Blank    |
             Token::Comment => Ok(token.clone()),
             _ => Err(super::Error::SyntaxError(token.clone())),
         }?);
@@ -235,7 +262,7 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
     Ok(tokens_out)
 }
 
-pub fn tokenize(asm: String) -> Result<Vec<Token>, super::Error> {
+pub(super) fn tokenize(asm: String) -> Result<Vec<Token>, super::Error> {
     let pass1 = tokenize_pass1(asm)?;
     let pass2 = tokenize_pass2(pass1)?;
     let pass3 = tokenize_pass3(pass2)?;

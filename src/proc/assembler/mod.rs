@@ -14,6 +14,7 @@ pub enum Error {
     SyntaxError(tokenize::Token),
     NotAnOperand(tokenize::Token),
     NotAnInstruction(tokenize::Token),
+    LabelDoesNotExist(String),
 }
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -27,15 +28,26 @@ impl std::fmt::Display for Error {
             Self::SyntaxError(token) => write!(f, "Token of type '{token:#?}' is out of place"),
             Self::NotAnOperand(token) => write!(f, "Token of type '{token:#?}' is not an operand"),
             Self::NotAnInstruction(token) => write!(f, "Token of type '{token:#?}' is not an instruction"),
+            Self::LabelDoesNotExist(lbl) => write!(f, "The label '_{lbl}' does not exist"),
         }
     }
 }
 impl std::error::Error for Error {}
 
-use tokenize::Token;
-use crate::{cpu, proc};
+use std::collections::HashMap;
 
-fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<proc::InstructionCall>, Error> {
+use tokenize::Token;
+use crate::{cpu, proc::InstructionCall};
+
+#[derive(Debug, PartialEq)]
+enum Line {
+    Call(InstructionCall),
+    Label(u8),
+    Comment,
+    Blank,
+}
+
+fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, Error> {
     let mut calls = Vec::new();
 
     for token in tokens {
@@ -55,6 +67,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<proc::InstructionCall>, Erro
                         Token::Register(v) => cpu::Value::Reg(v),
                         Token::Address(v) => cpu::Value::Adr(v),
                         Token::Immediate(v) => cpu::Value::Imm(v),
+                        Token::Label(v) => cpu::Value::Lbl(v),
                         _ => return Err(Error::NotAnOperand(*operand))
                     }))
                 } else { Ok(None) }?;
@@ -65,11 +78,16 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<proc::InstructionCall>, Erro
                         Token::Register(v) => cpu::Value::Reg(v),
                         Token::Address(v) => cpu::Value::Adr(v),
                         Token::Immediate(v) => cpu::Value::Imm(v),
+                        Token::Label(v) => cpu::Value::Lbl(v),
                         _ => return Err(Error::NotAnOperand(*operand))
                     }))
                 } else { Ok(None) }?;
-                calls.push(proc::InstructionCall::try_new(instruction, arg1, arg2).unwrap());
+
+                calls.push(Line::Call(InstructionCall::try_new(instruction, arg1, arg2).unwrap()));
             },
+            Token::NewLabel(lbl) => calls.push(Line::Label(lbl)),
+            Token::Comment => calls.push(Line::Comment),
+            Token::Blank => calls.push(Line::Blank),
             _ => continue,
         }
     }
@@ -77,11 +95,25 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<proc::InstructionCall>, Erro
     Ok(calls)
 }
 
-fn assemble_pass2(calls: Vec<proc::InstructionCall>) -> Result<Vec<u8>, Error> {
+fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, Error> {
     let mut bytes = Vec::new();
-    
-    for call in calls {
-        bytes.append(&mut call.as_bytes());
+
+    let mut labels = HashMap::new();
+
+    let mut ip = 0;
+
+    for line in lines {
+        match line {
+            Line::Label(lbl) => { labels.insert(lbl, ip); },
+            Line::Call(mut call) => {
+                ip += call.size() as u16;
+                if let Some(cpu::Value::Lbl(lbl)) = call.args.0 {
+                    call.args.0 = Some(cpu::Value::Imm(*labels.get(&lbl).unwrap()))
+                }
+                bytes.append(&mut call.as_bytes());
+            },
+            _ => (),
+        }
     }
 
     Ok(bytes)
@@ -89,6 +121,7 @@ fn assemble_pass2(calls: Vec<proc::InstructionCall>) -> Result<Vec<u8>, Error> {
 
 pub fn assemble(asm: String) -> Result<Vec<u8>, Error> {
     let tokens = tokenize::tokenize(asm)?;
+    dbg!(&tokens);
     let pass1 = assemble_pass1(tokens)?;
     let pass2 = assemble_pass2(pass1)?;
 

@@ -37,7 +37,7 @@ impl Args {
     /// ## Example
     /// ```
     /// let args = computer::proc::Args::try_new(Some(computer::cpu::Value::Imm(0)), Some(computer::cpu::Value::Reg(0))).unwrap();
-    /// assert_eq!(args.get_types(), 0b0000_1101);
+    /// assert_eq!(args.get_types(), 0b1101);
     /// ```
     pub fn get_types(&self) -> u8 {
         let a: u8 = match &self.0 {
@@ -45,6 +45,7 @@ impl Args {
             Some(value) => match value {
                 Value::Reg(_) => 0b01,
                 Value::Adr(_) => 0b10,
+                Value::Lbl(_)  |
                 Value::Imm(_) => 0b11,
             }
         };
@@ -53,11 +54,29 @@ impl Args {
             Some(value) => match value {
                 Value::Reg(_) => 0b01,
                 Value::Adr(_) => 0b10,
+                Value::Lbl(_)  |
                 Value::Imm(_) => 0b11,
             }
         };
 
         (a << 2) + b
+    }
+
+    pub fn size(&self) -> usize {
+        (match self.get_types() & 0b1100 {
+            0b0000 => 0,
+            0b0100 => 1,
+            0b1000  |
+            0b1100 => 2,
+            _ => panic!("unreachable"),
+        }) + 
+        match self.get_types() & 0b0011 {
+            0b0000 => 0,
+            0b0001 => 1,
+            0b0010  |
+            0b0011 => 2,
+            _ => panic!("unreachable"),
+        }
     }
 }
 impl<'a> Into<(Option<(u8, u8)>, Option<(u8, u8)>)> for Args {
@@ -89,6 +108,7 @@ pub enum Instruction {
     ADD =  0x0A,
     AND =  0x0B,
     DIV =  0x0C,
+    JMP =  0x14,
     MUL =  0x0D,
     NOT =  0x0E,
     OR =   0x0F,
@@ -117,6 +137,7 @@ impl Instruction {
             Self::ADD  |
             Self::AND  |
             Self::DIV  |
+            Self::JMP  |
             Self::MUL  |
             Self::NOT  |
             Self::OR   |
@@ -136,6 +157,7 @@ impl Instruction {
             Self::DIV => Cpu::DIV,
             Self::HLT => Cpu::HLT,
             Self::INC => Cpu::INC,
+            Self::JMP => Cpu::JMP,
             Self::MOV => Cpu::MOV,
             Self::MUL => Cpu::MUL,
             Self::NOP => Cpu::NOP,
@@ -170,6 +192,7 @@ impl TryFrom<String> for Instruction {
             "ADD" => Ok(Self::ADD),
             "AND" => Ok(Self::AND),
             "DIV" => Ok(Self::DIV),
+            "JMP" => Ok(Self::JMP),
             "MUL" => Ok(Self::MUL),
             "NOT" => Ok(Self::NOT),
             "OR" => Ok(Self::OR),
@@ -231,6 +254,11 @@ impl InstructionCall {
         }
 
         bytes
+    }
+
+    /// Gets the number of bytes the call takes
+    pub fn size(&self) -> usize {
+        2 + self.args.size()
     }
 
     /// Runs the instruction on the CPU

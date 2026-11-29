@@ -1,13 +1,15 @@
 
 use super::tokenize::{self, Token::{self, *}, UnqualifiedToken as uq};
-use crate::{cpu::Value, proc::{InstructionCall, assembler::Error}};
-use crate::proc::Instruction as InstructionSet;
+use crate::{cpu::Value, proc::{InstructionCall as IC, assembler::{Line, Error}}};
+use crate::proc::Instruction as IS;
 
-const ASM: &'static str = "
-    ; This is a test comment
+const ASM: &'static str = "; This is a test comment
     MOV %ax 6
     ADD 0x0050
     MOV $0x5009 %bx ; test
+
+    _test:
+        JMP _test
     HLT";
 
 #[test]
@@ -33,7 +35,7 @@ fn to_unqualified_fail() {
 
 #[test]
 fn to_qualified() {
-    assert_eq!(Token::try_from(uq::Instruction(String::from("MOV"))).unwrap(), Instruction(InstructionSet::MOV));
+    assert_eq!(Token::try_from(uq::Instruction(String::from("MOV"))).unwrap(), Instruction(IS::MOV));
 
     assert_eq!(Token::try_from(uq::Address(String::from("5022"))).unwrap(), Operand(Box::new(Address(0x5022))));
     assert_eq!(Token::try_from(uq::Register(String::from("ax"))).unwrap(), Operand(Box::new(Register(0))));
@@ -59,6 +61,9 @@ fn tokenize_pass1() {
         Word(String::from("MOV")), Word(String::from("%ax")), Word(String::from("6")),
         Word(String::from("ADD")), Word(String::from("0x0050")),
         Word(String::from("MOV")), Word(String::from("$0x5009")), Word(String::from("%bx")), Comment,
+        Blank,
+        Word(String::from("_test:")),
+            Word(String::from("JMP")), Word(String::from("_test")),
         Word(String::from("HLT")),
     ]);
 }
@@ -72,6 +77,9 @@ fn tokenize_pass2() {
         Unqualified(uq::Instruction(String::from("MOV"))), Unqualified(uq::Register(String::from("ax"))), Unqualified(uq::Immediate(String::from("6"))),
         Unqualified(uq::Instruction(String::from("ADD"))), Unqualified(uq::ImmediateHex(String::from("0050"))),
         Unqualified(uq::Instruction(String::from("MOV"))), Unqualified(uq::Address(String::from("5009"))), Unqualified(uq::Register(String::from("bx"))), Comment,
+        Blank,
+        Unqualified(uq::NewLabel(String::from("test"))),
+            Unqualified(uq::Instruction(String::from("JMP"))), Unqualified(uq::Label(String::from("test"))),
         Unqualified(uq::Instruction(String::from("HLT"))),
     ]);
 }
@@ -83,10 +91,13 @@ fn tokenize_pass3() {
 
     assert_eq!(tokenize::tokenize_pass3(pass2).unwrap(), vec![
         Comment,
-        Instruction(InstructionSet::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Immediate(6))),
-        Instruction(InstructionSet::ADD), Operand(Box::new(Immediate(0x0050))),
-        Instruction(InstructionSet::MOV), Operand(Box::new(Address(0x5009))), Operand(Box::new(Register(1))), Comment,
-        Instruction(InstructionSet::HLT),
+        Instruction(IS::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Immediate(6))),
+        Instruction(IS::ADD), Operand(Box::new(Immediate(0x0050))),
+        Instruction(IS::MOV), Operand(Box::new(Address(0x5009))), Operand(Box::new(Register(1))), Comment,
+        Blank,
+        NewLabel(0x4C),
+            Instruction(IS::JMP), Operand(Box::new(Label(0x4C))),
+        Instruction(IS::HLT),
     ]);
 }
 
@@ -98,22 +109,25 @@ fn tokenize_pass4() {
 
     assert_eq!(tokenize::tokenize_pass4(pass3).unwrap(), vec![
         Comment,
-        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
-        Op(Box::new(Instruction(InstructionSet::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
-        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
-        Op(Box::new(Instruction(InstructionSet::HLT)), Box::new(Operands0)),
+        Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
+        Op(Box::new(Instruction(IS::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
+        Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
+        Blank,
+        NewLabel(0x4C),
+            Op(Box::new(Instruction(IS::JMP)), Box::new(Operands1(Box::new(Operand(Box::new(Label(0x4C))))))),
+        Op(Box::new(Instruction(IS::HLT)), Box::new(Operands0)),
     ]);
 }
 
 #[test]
 fn tokenize_pass4_fail() {
     assert_eq!(
-        tokenize::tokenize_pass4(vec![Instruction(InstructionSet::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Register(0))), Operand(Box::new(Register(0)))]).unwrap_err(),
+        tokenize::tokenize_pass4(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Register(0))), Operand(Box::new(Register(0)))]).unwrap_err(),
         Error::SyntaxError(Operand(Box::new(Register(0))))
     );
     assert_eq!(
-        tokenize::tokenize_pass4(vec![Instruction(InstructionSet::MOV), Operand(Box::new(Register(0))), Instruction(InstructionSet::MOV)]).unwrap_err(),
-        Error::NotAnOperand(Instruction(InstructionSet::MOV))
+        tokenize::tokenize_pass4(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Instruction(IS::MOV)]).unwrap_err(),
+        Error::NotAnOperand(Instruction(IS::MOV))
     );
 }
 
@@ -121,10 +135,13 @@ fn tokenize_pass4_fail() {
 fn tokenize() {
     assert_eq!(tokenize::tokenize(ASM.to_string()).unwrap(), vec![
         Comment,
-        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
-        Op(Box::new(Instruction(InstructionSet::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
-        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
-        Op(Box::new(Instruction(InstructionSet::HLT)), Box::new(Operands0)),
+        Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
+        Op(Box::new(Instruction(IS::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
+        Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
+        Blank,
+        NewLabel(0x4C),
+            Op(Box::new(Instruction(IS::JMP)), Box::new(Operands1(Box::new(Operand(Box::new(Label(0x4C))))))),
+        Op(Box::new(Instruction(IS::HLT)), Box::new(Operands0)),
     ]);
 }
 
@@ -132,43 +149,56 @@ fn tokenize() {
 fn assemble_pass1() {
     let tokens = vec![
         Comment,
-        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
-        Op(Box::new(Instruction(InstructionSet::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
-        Op(Box::new(Instruction(InstructionSet::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
-        Op(Box::new(Instruction(InstructionSet::HLT)), Box::new(Operands0)),
+        Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6))))))),
+        Op(Box::new(Instruction(IS::ADD)), Box::new(Operands1(Box::new(Operand(Box::new(Immediate(0x0050))))))),
+        Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009)))), Box::new(Operand(Box::new(Register(1))))))), Comment,
+        Blank,
+        NewLabel(0x4C),
+            Op(Box::new(Instruction(IS::JMP)), Box::new(Operands1(Box::new(Operand(Box::new(Label(0x4C))))))),
+        Op(Box::new(Instruction(IS::HLT)), Box::new(Operands0)),
     ];
 
     assert_eq!(super::assemble_pass1(tokens).unwrap(), vec![
-        InstructionCall::try_new(InstructionSet::MOV, Some(Value::Reg(0)),      Some(Value::Imm(6))).unwrap(),
-        InstructionCall::try_new(InstructionSet::ADD, Some(Value::Imm(0x0050)), None).unwrap(),
-        InstructionCall::try_new(InstructionSet::MOV, Some(Value::Adr(0x5009)), Some(Value::Reg(1))).unwrap(),
-        InstructionCall::try_new(InstructionSet::HLT, None, None).unwrap(),
+        Line::Comment,
+        Line::Call(IC::try_new(IS::MOV, Some(Value::Reg(0)),      Some(Value::Imm(6))).unwrap()),
+        Line::Call(IC::try_new(IS::ADD, Some(Value::Imm(0x0050)), None).unwrap()),
+        Line::Call(IC::try_new(IS::MOV, Some(Value::Adr(0x5009)), Some(Value::Reg(1))).unwrap()), Line::Comment,
+        Line::Blank,
+        Line::Label(0x4C),
+            Line::Call(IC::try_new(IS::JMP, Some(Value::Lbl(0x4C)), None).unwrap()),
+        Line::Call(IC::try_new(IS::HLT, None, None).unwrap()),
     ]);
 }
 
 #[test]
 fn assemble_pass2() {
-    let calls = vec![
-        InstructionCall::try_new(InstructionSet::MOV, Some(Value::Reg(0)),      Some(Value::Imm(6))).unwrap(),
-        InstructionCall::try_new(InstructionSet::ADD, Some(Value::Imm(0x0050)), None).unwrap(),
-        InstructionCall::try_new(InstructionSet::MOV, Some(Value::Adr(0x5009)), Some(Value::Reg(1))).unwrap(),
-        InstructionCall::try_new(InstructionSet::HLT, None, None).unwrap(),
+    let lines = vec![
+        Line::Comment,
+        Line::Call(IC::try_new(IS::MOV, Some(Value::Reg(0)),      Some(Value::Imm(6))).unwrap()),
+        Line::Call(IC::try_new(IS::ADD, Some(Value::Imm(0x0050)), None).unwrap()),
+        Line::Call(IC::try_new(IS::MOV, Some(Value::Adr(0x5009)), Some(Value::Reg(1))).unwrap()), Line::Comment,
+        Line::Blank,
+        Line::Label(0x4C),
+            Line::Call(IC::try_new(IS::JMP, Some(Value::Lbl(0x4C)), None).unwrap()),
+        Line::Call(IC::try_new(IS::HLT, None, None).unwrap()),
     ];
 
-    assert_eq!(super::assemble_pass2(calls).unwrap(), vec![
-        0x13, 0b0000_0111, 0x00, 0x06, 0x00,
-        0x0A, 0b0000_1100, 0x50, 0x00,
-        0x13, 0b0000_1001, 0x09, 0x50, 0x01,
-        0x01, 0b0000_0000,
-    ]);
+    assert_eq!(super::assemble_pass2(lines).unwrap(), vec![
+        0x13, 0b0111, 0x00, 0x06, 0x00,
+        0x0A, 0b1100, 0x50, 0x00,
+        0x13, 0b1001, 0x09, 0x50, 0x01,
+        0x14, 0b1100, 14, 0x00,
+        0x01, 0b0000,
+    ])
 }
 
 #[test]
 fn assemble() {
     assert_eq!(super::assemble(ASM.to_string()).unwrap(), vec![
-        0x13, 0b0000_0111, 0x00, 0x06, 0x00,
-        0x0A, 0b0000_1100, 0x50, 0x00,
-        0x13, 0b0000_1001, 0x09, 0x50, 0x01,
-        0x01, 0b0000_0000,
+        0x13, 0b0111, 0x00, 0x06, 0x00,
+        0x0A, 0b1100, 0x50, 0x00,
+        0x13, 0b1001, 0x09, 0x50, 0x01,
+        0x14, 0b1100, 14, 0x00,
+        0x01, 0b0000,
     ]);
 }

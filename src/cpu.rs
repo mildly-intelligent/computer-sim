@@ -9,6 +9,8 @@ pub enum Value {
     Adr(u16),
     /// A direct value
     Imm(u16),
+    /// An id for a label in the code
+    Lbl(u8),
 }
 
 pub struct Value16 {
@@ -34,6 +36,7 @@ impl From<Register> for Value16 {
 impl From<&Value> for Value16 {
     fn from(value: &Value) -> Self {
         match value {
+            Value::Lbl(val)  |
             Value::Reg(val) => Self {
                 high: *val,
                 low: 0x00,
@@ -99,6 +102,7 @@ impl Cpu {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
             Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
         } as u32;
         let r = u16::from(self.ax) as u32;
 
@@ -123,6 +127,7 @@ impl Cpu {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
             Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
         } as u32;
         let r = u16::from(self.ax) as u32;
 
@@ -139,6 +144,16 @@ impl Cpu {
         self.ax = (u16::from(self.ax) + 1).into();
     }
     // pub fn INT(&mut self) {todo!()}
+    pub fn JMP(&mut self, args: Args) {
+        let a = args.0.expect("Wrong number of arguments");
+
+        let ip = match a {
+            Value::Reg(reg) => (*self.get_reg(reg)).clone().into(),
+            Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
+        };
+        self.ip = Register::from(ip);
+    }
     // TODO: JUMPS
     pub fn MOV(&mut self, args: Args) {
         let a = args.0.expect("Wrong number of arguments");
@@ -150,6 +165,7 @@ impl Cpu {
                     Value::Reg(regB) => *self.get_reg(regA) = *self.get_reg(regB),
                     Value::Adr(_) => panic!("Second argument to MOV cannot be an address in memory"),
                     Value::Imm(imm) => *self.get_reg(regA) = imm.into(),
+                    _ => panic!("Type error"),
                 }
             },
             Value::Adr(adr) => {
@@ -157,9 +173,10 @@ impl Cpu {
                     Value::Reg(regB) => self.ram.store_word(adr, Value16::from(*self.get_reg(regB))),
                     Value::Adr(_) => panic!("Second argument to MOV cannot be an address in memory"),
                     Value::Imm(imm) => todo!(),
+                    _ => panic!("Type error"),
                 }
             },
-            Value::Imm(_) => panic!("First argument to MOV cannot be an immediate value"),
+            _ => panic!("Type error"),
         }
     }
     pub fn MUL(&mut self, args: Args) {
@@ -169,6 +186,7 @@ impl Cpu {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
             Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
         } as u32;
         let r = u16::from(self.ax) as u32;
 
@@ -209,6 +227,7 @@ impl Cpu {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
             Value::Adr(adr) => self.ram.get_word(adr),
             Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
         } as u32;
         let r = u16::from(self.ax) as u32;
 

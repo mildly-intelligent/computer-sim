@@ -1,5 +1,4 @@
 use computer::prelude::*;
-use computer::memory::*;
 
 #[test]
 fn register_create_1() {
