@@ -11,5 +11,5 @@ PUSH 0x72
 PUSH 0x6C
 PUSH 0x64
 PUSH 0x21
-; print
-INT 1
+; print (won't assemble yet because `INT` has not been implemented yet)
+; INT 1

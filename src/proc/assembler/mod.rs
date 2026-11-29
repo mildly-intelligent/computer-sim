@@ -121,7 +121,6 @@ fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, Error> {
 
 pub fn assemble(asm: String) -> Result<Vec<u8>, Error> {
     let tokens = tokenize::tokenize(asm)?;
-    dbg!(&tokens);
     let pass1 = assemble_pass1(tokens)?;
     let pass2 = assemble_pass2(pass1)?;
 
