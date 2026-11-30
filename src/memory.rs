@@ -67,10 +67,14 @@ impl Ram {
         self.0[addr as usize + 1] = value.high;
     }
 
-    fn store_program_raw(&mut self, prog: Vec<u8>) {
-        for (addr, byte) in prog.iter().enumerate() {
-            self.store(addr as u16 + 0xC000, *byte);
+    pub fn store_bytes(&mut self, addr: u16, bytes: Vec<u8>) {
+        for (i, byte) in bytes.iter().enumerate() {
+            self.store(i as u16 + addr, *byte);
         }
+    }
+
+    fn store_program_raw(&mut self, prog: Vec<u8>) {
+        self.store_bytes(0xC000, prog);
     }
 
     pub fn store_program(&mut self, asm: String) -> Result<(), crate::proc::assembler::Error> {
