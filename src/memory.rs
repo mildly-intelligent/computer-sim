@@ -1,11 +1,16 @@
 use crate::cpu::Value16;
 
+use std::fmt::Display;
+
 /// Number of bytes in ram.
 /// Large enough to be accessed with a 16-bit address
-pub const SIZE: usize = 2usize.pow(16)-1;
+pub const SIZE: usize = 2usize.pow(16);
 
 // #region RAM
 /// Class to store the Random Access Memory
+/// $0x0000-$0x7FFF - Main memory
+/// $0x8000-$0xB999 - Stack memory
+/// $0xC000-$0xFFFF - Program memory
 pub struct Ram([u8; SIZE]);
 impl Ram {
     /// Gets the byte at `addr`
@@ -62,16 +67,26 @@ impl Ram {
         self.0[addr as usize + 1] = value.high;
     }
 
-    /// Gets an ASCII string representation of the RAM
-    /// ## Example
-    /// ```
-    /// let mut ram = computer::memory::Ram::default();
-    /// ram.store(0x0000, b':');
-    /// ram.store(0x0001, b'3');
-    /// unsafe { assert_eq!(&ram.as_str()[0..2], ":3"); }
-    /// ```
-    pub unsafe fn as_str(&self) -> &str {
-        unsafe { str::from_utf8_unchecked(&self.0) }
+    fn store_program_raw(&mut self, prog: Vec<u8>) {
+        for (addr, byte) in prog.iter().enumerate() {
+            self.store(addr as u16 + 0xC000, *byte);
+        }
+    }
+
+    pub fn store_program(&mut self, asm: String) -> Result<(), crate::proc::assembler::Error> {
+        let prog = crate::proc::assembler::assemble(asm)?;
+        self.store_program_raw(prog);
+        Ok(())
+    }
+
+    pub fn get_main_mem(&self) -> Vec<u8> {
+        self.0[0x0000..0x8000].to_vec()
+    }
+    pub fn get_stack_mem(&self) -> Vec<u8> {
+        self.0[0x8000..0xC000].to_vec()
+    }
+    pub fn get_program_mem(&self) -> Vec<u8> {
+        self.0[0xC000..0x10000].to_vec()
     }
 }
 impl Default for Ram {
@@ -79,9 +94,31 @@ impl Default for Ram {
         Self([0; SIZE])
     }
 }
-impl std::fmt::Display for Ram {
+impl Display for Ram {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0.map(|a| format!("{a:02X}")).join(""))
+        let ext_ascii = |ascii: &u8| char::from_u32(
+            if *ascii < b' ' { *ascii as u32 + 0x2400 }
+            else { *ascii as u32 }
+        ).unwrap();
+        let format = |bytes: Vec<u8>| {
+            let data = bytes.iter()
+                .map(ext_ascii)
+                .collect::<String>();
+            let data = data.trim_end_matches('␀').to_owned();
+            let cut = format!("{} NUL bytes hidden", (bytes.len() - data.len()).to_string());
+            (data, cut)
+        };
+
+    
+        let (main_data, main_cut) = format(self.get_main_mem());
+        let (stack_data, stack_cut) = format(self.get_stack_mem());
+        let (prog_data, prog_cut) = format(self.get_program_mem());
+
+        writeln!(f, "==START RAM==\n{main_data}\n==END RAM== {main_cut}")?;
+        writeln!(f, "==START STACK==\n{stack_data}\n==END STACK== {stack_cut}")?;
+        writeln!(f, "==START PROGRAM==\n{prog_data}\n==END PROGRAM== {prog_cut}")?;
+
+        Ok(())
     }
 }
 // #endregion
