@@ -8,6 +8,7 @@ fn main() {
 
     let mut cpu = Cpu::default();
     let _ = cpu.ram.store_program(asm);
+    cpu.ram.store_word(0x0000, value);
 
     println!("{}", cpu.ram);
 }

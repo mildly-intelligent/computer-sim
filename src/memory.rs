@@ -79,14 +79,23 @@ impl Ram {
         Ok(())
     }
 
-    pub fn get_main_mem(&self) -> Vec<u8> {
-        self.0[0x0000..0x8000].to_vec()
+    fn get_main_mem(&self) -> Chunk<0x8000> {
+        Chunk {
+            name: String::from("main"),
+            data: self.0[0x0000..0x8000].try_into().unwrap(),
+        }
     }
-    pub fn get_stack_mem(&self) -> Vec<u8> {
-        self.0[0x8000..0xC000].to_vec()
+    fn get_stack_mem(&self) -> Chunk<0x4000> {
+        Chunk {
+            name: String::from("stack"),
+            data: self.0[0x8000..0xC000].try_into().unwrap(),
+        }
     }
-    pub fn get_program_mem(&self) -> Vec<u8> {
-        self.0[0xC000..0x10000].to_vec()
+    fn get_program_mem(&self) -> Chunk<0x4000> {
+        Chunk {
+            name: String::from("program"),
+            data: self.0[0xC000..0x10000].try_into().unwrap(),
+        }
     }
 }
 impl Default for Ram {
@@ -95,30 +104,58 @@ impl Default for Ram {
     }
 }
 impl Display for Ram {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {    
+        let main = self.get_main_mem();
+        let stack = self.get_stack_mem();
+        let prog = self.get_program_mem();
+
+        writeln!(f, "{main}\n\n{stack}\n\n{prog}")
+    }
+}
+
+struct Chunk<const N: usize> {
+    name: String,
+    data: [u8; N],
+}
+impl<const N: usize> Chunk<N> {
+    fn format(&self) -> (usize, String, usize) {
         let ext_ascii = |ascii: &u8| char::from_u32(
             if *ascii < b' ' { *ascii as u32 + 0x2400 }
             else { *ascii as u32 }
         ).unwrap();
-        let format = |bytes: Vec<u8>| {
-            let data = bytes.iter()
-                .map(ext_ascii)
-                .collect::<String>();
-            let data = data.trim_end_matches('␀').to_owned();
-            let cut = format!("{} NUL bytes hidden", (bytes.len() - data.len()).to_string());
-            (data, cut)
+
+        let data = self.data
+            .iter()
+            .map(ext_ascii)
+            .collect::<String>();
+
+        let data_end_cut = data.trim_end_matches('␀');
+        let end_cut = data.chars().count() - data_end_cut.chars().count();
+
+        let data: String = data_end_cut.trim_start_matches('␀').into();
+        let start_cut = data_end_cut.chars().count() - data.chars().count();
+
+        (start_cut, data, end_cut)
+    }
+}
+impl<const N: usize> Display for Chunk<N> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (start_cut, data, end_cut) = self.format();
+
+        let data = if data.len() != 0 { data + "\n" } else { data };
+
+        let start = if start_cut > 0 {
+            format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
+        } else {
+            format!("==START {}==\n", self.name.to_uppercase())
+        };
+        let end = if end_cut > 0 {
+            format!("==END {}== ...{end_cut} null bytes hidden", self.name.to_uppercase())
+        } else {
+            format!("==END {}==", self.name.to_uppercase())
         };
 
-    
-        let (main_data, main_cut) = format(self.get_main_mem());
-        let (stack_data, stack_cut) = format(self.get_stack_mem());
-        let (prog_data, prog_cut) = format(self.get_program_mem());
-
-        writeln!(f, "==START RAM==\n{main_data}\n==END RAM== {main_cut}")?;
-        writeln!(f, "==START STACK==\n{stack_data}\n==END STACK== {stack_cut}")?;
-        writeln!(f, "==START PROGRAM==\n{prog_data}\n==END PROGRAM== {prog_cut}")?;
-
-        Ok(())
+        write!(f, "{start}{data}{end}")
     }
 }
 // #endregion
