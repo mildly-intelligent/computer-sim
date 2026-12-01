@@ -11,4 +11,6 @@ fn main() {
     cpu.ram.store_bytes(0x0600, vec![b'm', b'r', b'r', b'p', b' ', b'm', b'r', b'a', b'o', b'w', b'~', b' ', b':', b'3']);
 
     println!("{}", cpu.ram);
+
+    cpu.run();
 }

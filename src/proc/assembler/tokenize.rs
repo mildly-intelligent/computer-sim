@@ -2,6 +2,7 @@ use crate::error::AssemblerError;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 #[derive(Debug, PartialEq, Clone)]
+#[allow(private_interfaces)]
 pub enum Token {
     Op(Box<Token>, Box<Token>),
     Instruction(crate::proc::Instruction),

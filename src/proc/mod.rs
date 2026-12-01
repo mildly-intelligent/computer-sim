@@ -1,6 +1,8 @@
 /// Code for the assembler
 pub mod assembler;
 
+use std::fmt::Display;
+
 use crate::error::{AssemblerError, RuntimeError};
 use crate::cpu::{Cpu, Value, Value16};
 
@@ -175,6 +177,34 @@ impl Instruction {
         }
     }
 }
+impl Display for Instruction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let instruction = match self {
+            Self::ADC => "ADC",
+            Self::ADD => "ADD",
+            Self::AND => "AND",
+            Self::DEC => "DEC",
+            Self::DIV => "DIV",
+            Self::HLT => "HLT",
+            Self::INC => "INC",
+            Self::JMP => "JMP",
+            Self::MOV => "MOV",
+            Self::MUL => "MUL",
+            Self::NOP => "NOP",
+            Self::NOT => "NOT",
+            Self::OR => "OR",
+            Self::POP => "POP",
+            Self::PUSH => "PUSH",
+            Self::RCR => "RCR",
+            Self::RCL => "RCL",
+            Self::ROR => "ROR",
+            Self::ROL => "ROL",
+            Self::SUB => "SUB",
+            Self::XOR => "XOR",
+        };
+        write!(f, "{}", instruction)
+    }
+}
 impl TryFrom<u8> for Instruction {
     type Error = RuntimeError;
 
@@ -295,5 +325,15 @@ impl InstructionCall {
     /// Runs the instruction on the CPU
     pub fn run(self, cpu: &mut Cpu) {
         self.instruction.get_func()(cpu, self.args)
+    }
+}
+impl Display for InstructionCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.args.num() {
+            0 => write!(f, "{}()", self.instruction),
+            1 => write!(f, "{}({})", self.instruction, self.args.0.clone().unwrap()),
+            2 => write!(f, "{}({}, {})", self.instruction, self.args.0.clone().unwrap(), self.args.1.clone().unwrap()),
+            _ => panic!("unreachable"),
+        }
     }
 }

@@ -1,6 +1,8 @@
 use crate::error::RuntimeError;
 use crate::{memory::{Flags, Ram, Register}, proc::{Args, Instruction, InstructionCall}};
 
+use std::fmt::Display;
+
 /// Contains the types that instructions can take
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -13,7 +15,27 @@ pub enum Value {
     /// An id for a label in the code
     Lbl(u8),
 }
+impl Display for Value {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Value::Reg(val) => match val {
+                0 => write!(f, "%ax"),
+                1 => write!(f, "%bx"),
+                2 => write!(f, "%cx"),
+                3 => write!(f, "%dx"),
+                4 => write!(f, "%sp"),
+                5 => write!(f, "%ip"),
+                6 => write!(f, "%flags"),
+                _ => panic!("Invalid register")
+            },
+            Value::Adr(val) => write!(f, "$0x{:02X}", val),
+            Value::Imm(val) => write!(f, "{}", val),
+            Value::Lbl(val) => write!(f, "_{}", val),
+        }
+    }
+}
 
+#[derive(Debug)]
 pub struct Value16 {
     pub high: u8,
     pub low: u8,
@@ -28,7 +50,7 @@ impl From<u16> for Value16 {
 }
 impl Into<u16> for Value16 {
     fn into(self) -> u16 {
-        (self.high as u16) << 8 + self.low as u16
+        ((self.high as u16) << 8) + self.low as u16
     }
 }
 impl From<Register> for Value16 {
@@ -249,13 +271,13 @@ impl Cpu {
     }
 
     fn read_program_rom(&mut self) -> u8 {
-        let out = self.ram.get(self.ip.into());
+        let out = self.ram.get(u16::from(self.ip) + 0xC000);
         self.ip += 1;
         out
     }
 
     fn read_instruction(&mut self) -> Result<InstructionCall, RuntimeError> {
-        let opcode = self.read_program_rom();
+        let instruction = Instruction::try_from(self.read_program_rom())?;
         let types = self.read_program_rom();
         let operand1 = match types & 0b1100 {
             0b0000 => None,
@@ -271,10 +293,14 @@ impl Cpu {
             0b0011 => Some(Value::Imm(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
-        Ok(InstructionCall {
-            instruction: Instruction::try_from(opcode)?,
+        let call = InstructionCall {
+            instruction,
             args: Args(operand1, operand2),
-        })
+        };
+        
+        #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xC000);
+
+        Ok(call)
     }
 
     pub fn run(&mut self) -> Result<(), RuntimeError> {
@@ -286,14 +312,35 @@ impl Cpu {
 impl Default for Cpu {
     fn default() -> Self {
         Self {
-            ram: Default::default(),
-            ax: Default::default(),
-            bx: Default::default(),
-            cx: Default::default(),
-            dx: Default::default(),
-            sp: Default::default(),
-            ip: Default::default(),
-            flag: Default::default(),
+            ram: Ram::default(),
+            ax: Register {
+                index: 0,
+                ..Register::default()
+            },
+            bx: Register {
+                index: 1,
+                ..Register::default()
+            },
+            cx: Register {
+                index: 2,
+                ..Register::default()
+            },
+            dx: Register {
+                index: 3,
+                ..Register::default()
+            },
+            sp: Register {
+                index: 4,
+                ..Register::default()
+            },
+            ip: Register {
+                index: 5,
+                ..Register::default()
+            },
+            flag: Register {
+                index: 6,
+                ..Register::default()
+            },
         }
     }
 }
