@@ -1,7 +1,7 @@
 use crate::error::AssemblerError;
 use crate::cpu::Value16;
 
-use std::fmt::Display;
+use std::{collections::VecDeque, fmt::{Display, UpperHex}};
 
 /// Number of bytes in ram.
 /// Large enough to be accessed with a 16-bit address
@@ -109,12 +109,21 @@ impl Default for Ram {
     }
 }
 impl Display for Ram {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {    
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let main = self.get_main_mem();
         let stack = self.get_stack_mem();
         let prog = self.get_program_mem();
 
         writeln!(f, "{main}\n\n{stack}\n\n{prog}")
+    }
+}
+impl UpperHex for Ram {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let main = self.get_main_mem();
+        let stack = self.get_stack_mem();
+        let prog = self.get_program_mem();
+
+        writeln!(f, "{main:X}\n\n{stack:X}\n\n{prog:X}")
     }
 }
 
@@ -123,31 +132,69 @@ struct Chunk<const N: usize> {
     data: [u8; N],
 }
 impl<const N: usize> Chunk<N> {
-    fn format(&self) -> (usize, String, usize) {
-        let ext_ascii = |ascii: &u8| char::from_u32(
-            if *ascii < b' ' { *ascii as u32 + 0x2400 }
-            else { *ascii as u32 }
-        ).unwrap();
+    fn end_nulls(&self, rev: bool) -> usize {
+        let iter: Vec<_> = if rev {
+            self.data.iter().rev().collect()
+        } else {
+            self.data.iter().collect()
+        };
 
-        let data = self.data
-            .iter()
-            .map(ext_ascii)
-            .collect::<String>();
+        for (i, byte) in iter.iter().enumerate() {
+            if **byte != 0x00 { return i; }
+        }
 
-        let data_end_cut = data.trim_end_matches('␀');
-        let end_cut = data.chars().count() - data_end_cut.chars().count();
+        N
+    }
 
-        let data: String = data_end_cut.trim_start_matches('␀').into();
-        let start_cut = data_end_cut.chars().count() - data.chars().count();
+    fn nulls(&self) -> (usize, usize) {
+        let end = self.end_nulls(true);
+        let mut start = self.end_nulls(false);
+        if end == start { start = 0; };
 
-        (start_cut, data, end_cut)
+        (start, end)
+    }
+
+    fn trimmed(&self) -> Vec<u8> {
+        let (start, end) = self.nulls();
+
+        let data = self.data.to_vec();
+        data[start..(data.len()-end)].to_vec()
+    }
+
+    fn format(&self, formatter: fn(&u8) -> String) -> String {
+        self.trimmed().iter().map(formatter).collect()
     }
 }
 impl<const N: usize> Display for Chunk<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (start_cut, data, end_cut) = self.format();
+        let data = self.format(|byte: &u8| char::from_u32(
+            if *byte < b' ' { *byte as u32 + 0x2400 }
+            else { *byte as u32 }
+        ).unwrap().to_string());
 
         let data = if data.len() != 0 { data + "\n" } else { data };
+        let (start_cut, end_cut) = self.nulls();
+
+        let start = if start_cut > 0 {
+            format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
+        } else {
+            format!("==START {}==\n", self.name.to_uppercase())
+        };
+        let end = if end_cut > 0 {
+            format!("==END {}== ...{end_cut} null bytes hidden", self.name.to_uppercase())
+        } else {
+            format!("==END {}==", self.name.to_uppercase())
+        };
+
+        write!(f, "{start}{data}{end}")
+    }
+}
+impl<const N: usize> UpperHex for Chunk<N> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let data = self.format(|byte| format!("0x{byte:02X} "));
+
+        let data = if data.len() != 0 { data + "\n" } else { data };
+        let (start_cut, end_cut) = self.nulls();
 
         let start = if start_cut > 0 {
             format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
