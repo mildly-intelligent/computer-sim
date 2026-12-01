@@ -1,3 +1,4 @@
+use crate::error::AssemblerError;
 use crate::cpu::Value16;
 
 use std::fmt::Display;
@@ -77,7 +78,7 @@ impl Ram {
         self.store_bytes(0xC000, prog);
     }
 
-    pub fn store_program(&mut self, asm: String) -> Result<(), crate::proc::assembler::Error> {
+    pub fn store_program(&mut self, asm: String) -> Result<(), AssemblerError> {
         let prog = crate::proc::assembler::assemble(asm)?;
         self.store_program_raw(prog);
         Ok(())
@@ -209,6 +210,18 @@ impl From<u16> for Register {
             high: ((value & 0xFF00) >> 8) as u8,
             low: (value & 0x00FF) as u8
         }
+    }
+}
+impl core::ops::Add<u16> for Register {
+    type Output = Register;
+
+    fn add(self, rhs: u16) -> Self::Output {
+        Self::from(u16::from(self) + rhs)
+    }
+}
+impl core::ops::AddAssign<u16> for Register {
+    fn add_assign(&mut self, rhs: u16) {
+        *self = *self + rhs;
     }
 }
 

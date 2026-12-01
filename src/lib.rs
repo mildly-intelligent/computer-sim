@@ -4,6 +4,7 @@ pub mod memory;
 pub mod cpu;
 /// Code for processing and running machine code
 pub mod proc;
+pub mod error;
 
 pub mod prelude {
     pub use crate::cpu::Cpu;

@@ -1,6 +1,7 @@
 
 use super::tokenize::{self, Token::{self, *}, UnqualifiedToken as uq};
-use crate::{cpu::Value, proc::{InstructionCall as IC, assembler::{Line, Error}}};
+use crate::error::AssemblerError;
+use crate::{cpu::Value, proc::{InstructionCall as IC, assembler::Line}};
 use crate::proc::Instruction as IS;
 
 const ASM: &'static str = "; This is a test comment
@@ -29,8 +30,8 @@ fn to_unqualified() {
 
 #[test]
 fn to_unqualified_fail() {
-    assert_eq!(uq::try_from(String::from("fds7df")).unwrap_err(), Error::InvalidWord(String::from("fds7df")));
-    assert_eq!(uq::try_from(String::from("^ax")).unwrap_err(), Error::InvalidWord(String::from("^ax")));
+    assert_eq!(uq::try_from(String::from("fds7df")).unwrap_err(), AssemblerError::InvalidWord(String::from("fds7df")));
+    assert_eq!(uq::try_from(String::from("^ax")).unwrap_err(), AssemblerError::InvalidWord(String::from("^ax")));
 }
 
 #[test]
@@ -46,12 +47,12 @@ fn to_qualified() {
 
 #[test]
 fn to_qualified_fail() {
-    assert_eq!(Token::try_from(uq::Instruction(String::from("FJI"))).unwrap_err(), Error::UnknownInstruction(String::from("FJI")));
-    assert_eq!(Token::try_from(uq::Register(String::from("fx"))).unwrap_err(), Error::UnknownRegister(String::from("fx")));
-    assert_eq!(Token::try_from(uq::Immediate(String::from("78534989"))).unwrap_err(), Error::NumericOverflow(String::from("78534989")));
-    assert_eq!(Token::try_from(uq::Immediate(String::from("783h9"))).unwrap_err(), Error::NumericParseError(String::from("783h9")));
-    assert_eq!(Token::try_from(uq::ImmediateHex(String::from("63266"))).unwrap_err(), Error::NumericOverflow(String::from("0x63266")));
-    assert_eq!(Token::try_from(uq::ImmediateHex(String::from("63*6"))).unwrap_err(), Error::HexParseError(String::from("0x63*6")));
+    assert_eq!(Token::try_from(uq::Instruction(String::from("FJI"))).unwrap_err(), AssemblerError::UnknownInstruction(String::from("FJI")));
+    assert_eq!(Token::try_from(uq::Register(String::from("fx"))).unwrap_err(), AssemblerError::UnknownRegister(String::from("fx")));
+    assert_eq!(Token::try_from(uq::Immediate(String::from("78534989"))).unwrap_err(), AssemblerError::NumericOverflow(String::from("78534989")));
+    assert_eq!(Token::try_from(uq::Immediate(String::from("783h9"))).unwrap_err(), AssemblerError::NumericParseError(String::from("783h9")));
+    assert_eq!(Token::try_from(uq::ImmediateHex(String::from("63266"))).unwrap_err(), AssemblerError::NumericOverflow(String::from("0x63266")));
+    assert_eq!(Token::try_from(uq::ImmediateHex(String::from("63*6"))).unwrap_err(), AssemblerError::HexParseError(String::from("0x63*6")));
 }
 
 #[test]
@@ -123,11 +124,11 @@ fn tokenize_pass4() {
 fn tokenize_pass4_fail() {
     assert_eq!(
         tokenize::tokenize_pass4(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Register(0))), Operand(Box::new(Register(0)))]).unwrap_err(),
-        Error::SyntaxError(Operand(Box::new(Register(0))))
+        AssemblerError::SyntaxError(Operand(Box::new(Register(0))))
     );
     assert_eq!(
         tokenize::tokenize_pass4(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Instruction(IS::MOV)]).unwrap_err(),
-        Error::NotAnOperand(Instruction(IS::MOV))
+        AssemblerError::NotAnOperand(Instruction(IS::MOV))
     );
 }
 

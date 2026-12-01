@@ -1,4 +1,5 @@
-use crate::{memory::{Flags, Ram, Register}, proc::Args};
+use crate::error::RuntimeError;
+use crate::{memory::{Flags, Ram, Register}, proc::{Args, Instruction, InstructionCall}};
 
 /// Contains the types that instructions can take
 #[derive(Debug, Clone, PartialEq)]
@@ -23,6 +24,11 @@ impl From<u16> for Value16 {
             high: ((value & 0xFF00) >> 8) as u8,
             low: (value & 0x00FF) as u8,
         }
+    }
+}
+impl Into<u16> for Value16 {
+    fn into(self) -> u16 {
+        (self.high as u16) << 8 + self.low as u16
     }
 }
 impl From<Register> for Value16 {
@@ -240,6 +246,41 @@ impl Cpu {
     }
     pub fn XOR(&mut self, args: Args) {
         let a = args.0.expect("Wrong number of arguments");
+    }
+
+    fn read_program_rom(&mut self) -> u8 {
+        let out = self.ram.get(self.ip.into());
+        self.ip += 1;
+        out
+    }
+
+    fn read_instruction(&mut self) -> Result<InstructionCall, RuntimeError> {
+        let opcode = self.read_program_rom();
+        let types = self.read_program_rom();
+        let operand1 = match types & 0b1100 {
+            0b0000 => None,
+            0b0100 => Some(Value::Reg(self.read_program_rom())),
+            0b1000 => Some(Value::Adr(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
+            0b1100 => Some(Value::Imm(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
+            _ => Err(RuntimeError::MalformedTypeByte(types))?,
+        };
+        let operand2 = match types & 0b0011 {
+            0b0000 => None,
+            0b0001 => Some(Value::Reg(self.read_program_rom())),
+            0b0010 => Some(Value::Adr(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
+            0b0011 => Some(Value::Imm(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
+            _ => Err(RuntimeError::MalformedTypeByte(types))?,
+        };
+        Ok(InstructionCall {
+            instruction: Instruction::try_from(opcode)?,
+            args: Args(operand1, operand2),
+        })
+    }
+
+    pub fn run(&mut self) -> Result<(), RuntimeError> {
+        loop {
+            self.read_instruction()?.run(self)
+        }
     }
 }
 impl Default for Cpu {

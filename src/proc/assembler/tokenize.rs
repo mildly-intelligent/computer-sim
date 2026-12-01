@@ -1,7 +1,8 @@
+use crate::error::AssemblerError;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 #[derive(Debug, PartialEq, Clone)]
-pub(super) enum Token {
+pub enum Token {
     Op(Box<Token>, Box<Token>),
     Instruction(crate::proc::Instruction),
     Operands0,
@@ -40,7 +41,7 @@ impl Token {
     }
 }
 impl TryFrom<UnqualifiedToken> for Token {
-    type Error = super::Error;
+    type Error = AssemblerError;
 
     fn try_from(value: UnqualifiedToken) -> Result<Self, Self::Error> {
         let token = match value {
@@ -51,30 +52,30 @@ impl TryFrom<UnqualifiedToken> for Token {
             UnqualifiedToken::Immediate(imm) => {
                 let value: u16 = imm.parse::<u16>()
                     .or_else(|a| Err(match a.kind() {
-                        std::num::IntErrorKind::PosOverflow => super::Error::NumericOverflow(imm),
-                        _ => super::Error::NumericParseError(imm),
+                        std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow(imm),
+                        _ => AssemblerError::NumericParseError(imm),
                     }))?;
                 Ok(Token::Immediate(value))
             },
             UnqualifiedToken::ImmediateHex(imm) => {
                 if !imm.chars().all(|a| char::is_ascii_hexdigit(&a)) {
-                    Err(super::Error::HexParseError("0x".to_owned() + &imm.clone()))?
+                    Err(AssemblerError::HexParseError("0x".to_owned() + &imm.clone()))?
                 }
                 let value = u16::from_str_radix(imm.as_str(), 16)
                     .or_else(|a| Err(match a.kind() {
-                        std::num::IntErrorKind::PosOverflow => super::Error::NumericOverflow("0x".to_owned() + &imm),
-                        _ => super::Error::HexParseError("0x".to_owned() + &imm),
+                        std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow("0x".to_owned() + &imm),
+                        _ => AssemblerError::HexParseError("0x".to_owned() + &imm),
                     }))?;
                 Ok(Token::Immediate(value))
             },
             UnqualifiedToken::Address(adr) => {
                 if !adr.chars().all(|a| char::is_ascii_hexdigit(&a)) {
-                    Err(super::Error::HexParseError("$0x".to_owned() + &adr.clone()))?
+                    Err(AssemblerError::HexParseError("$0x".to_owned() + &adr.clone()))?
                 }
                 let value = u16::from_str_radix(adr.as_str(), 16)
                     .or_else(|a| Err(match a.kind() {
-                        std::num::IntErrorKind::PosOverflow => super::Error::NumericOverflow("$0x".to_owned() + &adr),
-                        _ => super::Error::HexParseError("$0x".to_owned() + &adr),
+                        std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow("$0x".to_owned() + &adr),
+                        _ => AssemblerError::HexParseError("$0x".to_owned() + &adr),
                     }))?;
                 Ok(Token::Address(value))
             },
@@ -84,7 +85,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     "bx" => Ok(Token::Register(1)),
                     "cx" => Ok(Token::Register(2)),
                     "dx" => Ok(Token::Register(3)),
-                    _ => Err(super::Error::UnknownRegister(reg)),
+                    _ => Err(AssemblerError::UnknownRegister(reg)),
                 }
             },
             UnqualifiedToken::NewLabel(lbl) => {
@@ -118,7 +119,7 @@ pub(super) enum UnqualifiedToken {
     Label(String),
 }
 impl TryFrom<String> for UnqualifiedToken {
-    type Error = super::Error;
+    type Error = AssemblerError;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         if value.starts_with('%') {
@@ -144,7 +145,7 @@ impl TryFrom<String> for UnqualifiedToken {
 /// First pass of the tokenization process.
 /// 
 /// Separates out [comments](Token::Comment) and splits lines into individual [words](Token::Word) (separates by space)
-pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token>, super::Error> {
+pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token>, AssemblerError> {
     let lines = asm.split('\n').collect::<Vec<_>>();
     let mut tokens = Vec::new();
 
@@ -170,7 +171,7 @@ pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token>, super::Error
 /// Second pass of the tokenization process
 /// 
 /// Converts [Token::Word] into unqualified tokens. See [UnqualifiedToken] for a description on what that means
-pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super::Error> {
+pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -186,7 +187,7 @@ pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
 /// Third pass of the tokenization process
 /// 
 /// Converts the [unqualified](UnqualifiedToken) tokens into qualified tokens. 
-pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super::Error> {
+pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -208,7 +209,7 @@ pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
 ///     // For illustrative purposes, things that would be wrapped in a `Box::new` have been replaced with a reference
 ///     assert_eq!(tokenize_pass4(start).unwrap(), vec![Op(&Instruction(0x13)), &Operands2(&Operand(&Register(0)), &Operand(&Immediate(6)))]);
 /// ```
-pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super::Error> {
+pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
     let mut tokens_out = Vec::new();
     
     let mut i = 0;
@@ -224,7 +225,7 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
                     1 => {
                         i+=1;
                         let operand = if !matches!(tokens[i], Token::Operand(_)) {
-                            Err(super::Error::NotAnOperand(token.clone()))
+                            Err(AssemblerError::NotAnOperand(token.clone()))
                         } else {
                             Ok(Box::new(tokens[i].clone()))
                         }?;
@@ -233,14 +234,14 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
                     2 => {
                         i+=1;
                         let operand1 = if !matches!(tokens[i], Token::Operand(_)) {
-                            Err(super::Error::NotAnOperand(token.clone()))
+                            Err(AssemblerError::NotAnOperand(token.clone()))
                         } else {
                             Ok(Box::new(tokens[i].clone()))
                         }?;
 
                         i+=1;
                         let operand2 = if !matches!(tokens[i], Token::Operand(_)) {
-                            Err(super::Error::NotAnOperand(token.clone()))
+                            Err(AssemblerError::NotAnOperand(token.clone()))
                         } else {
                             Ok(Box::new(tokens[i].clone()))
                         }?;
@@ -253,7 +254,7 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
             Token::NewLabel(_) => Ok(token.clone()),
             Token::Blank    |
             Token::Comment => Ok(token.clone()),
-            _ => Err(super::Error::SyntaxError(token.clone())),
+            _ => Err(AssemblerError::SyntaxError(token.clone())),
         }?);
 
         i+=1;
@@ -262,7 +263,7 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, super
     Ok(tokens_out)
 }
 
-pub(super) fn tokenize(asm: String) -> Result<Vec<Token>, super::Error> {
+pub(super) fn tokenize(asm: String) -> Result<Vec<Token>, AssemblerError> {
     let pass1 = tokenize_pass1(asm)?;
     let pass2 = tokenize_pass2(pass1)?;
     let pass3 = tokenize_pass3(pass2)?;

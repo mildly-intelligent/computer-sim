@@ -1,6 +1,7 @@
 /// Code for the assembler
 pub mod assembler;
 
+use crate::error::{AssemblerError, RuntimeError};
 use crate::cpu::{Cpu, Value, Value16};
 
 /// The argument(s) to an instruction. Stores 0/1/2 values.
@@ -174,8 +175,38 @@ impl Instruction {
         }
     }
 }
+impl TryFrom<u8> for Instruction {
+    type Error = RuntimeError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0x00 => Ok(Self::DEC),
+            0x01 => Ok(Self::HLT),
+            0x02 => Ok(Self::INC),
+            0x03 => Ok(Self::NOP),
+            0x04 => Ok(Self::POP),
+            0x05 => Ok(Self::RCR),
+            0x06 => Ok(Self::RCL),
+            0x07 => Ok(Self::ROR),
+            0x08 => Ok(Self::ROL),
+            0x09 => Ok(Self::ADC),
+            0x0A => Ok(Self::ADD),
+            0x0B => Ok(Self::AND),
+            0x0C => Ok(Self::DIV),
+            0x14 => Ok(Self::JMP),
+            0x0D => Ok(Self::MUL),
+            0x0E => Ok(Self::NOT),
+            0x0F => Ok(Self::OR),
+            0x10 => Ok(Self::PUSH),
+            0x11 => Ok(Self::SUB),
+            0x12 => Ok(Self::XOR),
+            0x13 => Ok(Self::MOV),
+            _ => Err(RuntimeError::UnknownOpCode(value))
+        }
+    }
+}
 impl TryFrom<String> for Instruction {
-    type Error = assembler::Error;
+    type Error = AssemblerError;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         match value.to_uppercase().as_str() {
@@ -200,7 +231,7 @@ impl TryFrom<String> for Instruction {
             "SUB" => Ok(Self::SUB),
             "XOR" => Ok(Self::XOR),
             "MOV" => Ok(Self::MOV),
-            _ => Err(assembler::Error::UnknownInstruction(value.to_uppercase()))
+            _ => Err(AssemblerError::UnknownInstruction(value.to_uppercase()))
         }
     }
 }
