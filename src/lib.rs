@@ -2,6 +2,7 @@
 pub mod memory;
 /// Contains objects for the CPU and processing
 pub mod cpu;
+pub mod values;
 /// Code for processing and running machine code
 pub mod proc;
 pub mod error;

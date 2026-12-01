@@ -4,6 +4,7 @@ mod tokenize;
 mod test;
 
 pub use tokenize::Token;
+use crate::values::Arg;
 use crate::{cpu, proc::InstructionCall};
 use crate::error::AssemblerError;
 
@@ -30,28 +31,28 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
                     Token::Operands2(arg1, arg2) => (Some(*arg1), Some(*arg2)),
                     _ => Err(AssemblerError::NotAnOperand(*operands))?
                 };
-                let arg1 = if arg1.is_some() {
+                let arg1 = Ok(if arg1.is_some() {
                     let arg1 = arg1.unwrap();
                     let Token::Operand(operand) = arg1 else { return Err(AssemblerError::NotAnOperand(arg1.clone())) };
-                    Ok(Some(match *operand {
-                        Token::Register(v) => cpu::Value::Reg(v),
-                        Token::Address(v) => cpu::Value::Adr(v),
-                        Token::Immediate(v) => cpu::Value::Imm(v),
-                        Token::Label(v) => cpu::Value::Lbl(v),
+                    match *operand {
+                        Token::Register(v) => Arg::Reg(v),
+                        Token::Address(v) => Arg::Adr(v),
+                        Token::Immediate(v) => Arg::Imm(v),
+                        Token::Label(v) => Arg::Lbl(v),
                         _ => return Err(AssemblerError::NotAnOperand(*operand))
-                    }))
-                } else { Ok(None) }?;
-                let arg2 = if arg2.is_some() {
+                    }
+                } else { Arg::None })?;
+                let arg2 = Ok(if arg2.is_some() {
                     let arg2 = arg2.unwrap();
                     let Token::Operand(operand) = arg2 else { return Err(AssemblerError::NotAnOperand(arg2.clone())) };
-                    Ok(Some(match *operand {
-                        Token::Register(v) => cpu::Value::Reg(v),
-                        Token::Address(v) => cpu::Value::Adr(v),
-                        Token::Immediate(v) => cpu::Value::Imm(v),
-                        Token::Label(v) => cpu::Value::Lbl(v),
+                    match *operand {
+                        Token::Register(v) => Arg::Reg(v),
+                        Token::Address(v) => Arg::Adr(v),
+                        Token::Immediate(v) => Arg::Imm(v),
+                        Token::Label(v) => Arg::Lbl(v),
                         _ => return Err(AssemblerError::NotAnOperand(*operand))
-                    }))
-                } else { Ok(None) }?;
+                    }
+                } else { Arg::None })?;
 
                 calls.push(Line::Call(InstructionCall::try_new(instruction, arg1, arg2).unwrap()));
             },
@@ -77,8 +78,8 @@ fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, AssemblerError> {
             Line::Label(lbl) => { labels.insert(lbl, ip); },
             Line::Call(mut call) => {
                 ip += call.size() as u16;
-                if let Some(cpu::Value::Lbl(lbl)) = call.args.0 {
-                    call.args.0 = Some(cpu::Value::Imm(*labels.get(&lbl).unwrap()))
+                if let Arg::Lbl(lbl) = call.args.0 {
+                    call.args.0 = Arg::Imm((*labels.get(&lbl).unwrap()).into())
                 }
                 bytes.append(&mut call.as_bytes());
             },

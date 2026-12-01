@@ -1,82 +1,6 @@
 use crate::error::RuntimeError;
+use crate::values::{Arg, Value, Word};
 use crate::{memory::{Flags, Ram, Register}, proc::{Args, Instruction, InstructionCall}};
-
-use std::fmt::Display;
-
-/// Contains the types that instructions can take
-#[derive(Debug, Clone, PartialEq)]
-pub enum Value {
-    /// A register
-    Reg(u8),
-    /// An address in memory
-    Adr(u16),
-    /// A direct value
-    Imm(u16),
-    /// An id for a label in the code
-    Lbl(u8),
-}
-impl Display for Value {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Value::Reg(val) => match val {
-                0 => write!(f, "%ax"),
-                1 => write!(f, "%bx"),
-                2 => write!(f, "%cx"),
-                3 => write!(f, "%dx"),
-                4 => write!(f, "%sp"),
-                5 => write!(f, "%ip"),
-                6 => write!(f, "%flags"),
-                _ => panic!("Invalid register")
-            },
-            Value::Adr(val) => write!(f, "$0x{:02X}", val),
-            Value::Imm(val) => write!(f, "{}", val),
-            Value::Lbl(val) => write!(f, "_{}", val),
-        }
-    }
-}
-
-#[derive(Debug)]
-pub struct Value16 {
-    pub high: u8,
-    pub low: u8,
-}
-impl From<u16> for Value16 {
-    fn from(value: u16) -> Self {
-        Self {
-            high: ((value & 0xFF00) >> 8) as u8,
-            low: (value & 0x00FF) as u8,
-        }
-    }
-}
-impl Into<u16> for Value16 {
-    fn into(self) -> u16 {
-        ((self.high as u16) << 8) + self.low as u16
-    }
-}
-impl From<Register> for Value16 {
-    fn from(value: Register) -> Self {
-        Self {
-            high: ((u16::from(value) & 0xFF00) >> 8) as u8,
-            low: (u16::from(value) & 0x00FF) as u8,
-        }
-    }
-}
-impl From<&Value> for Value16 {
-    fn from(value: &Value) -> Self {
-        match value {
-            Value::Lbl(val)  |
-            Value::Reg(val) => Self {
-                high: *val,
-                low: 0x00,
-            },
-            Value::Adr(val)  |
-            Value::Imm(val) => Self {
-                high: ((val & 0xFF00) >> 8) as u8,
-                low: (val & 0x00FF) as u8,
-            },
-        }
-    }
-}
 
 /// CPU state container
 pub struct Cpu {
@@ -121,16 +45,15 @@ impl Cpu {
     }
 
     pub fn ADC(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        // let a = args.0.try_into().unwrap();
     }
     pub fn ADD(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        let a = args.0.try_into().unwrap();
 
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr),
-            Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            Value::Adr(adr) => self.ram.get_word(adr.into()),
+            Value::Imm(imm) => imm.into(),
         } as u32;
         let r = u16::from(self.ax) as u32;
 
@@ -142,20 +65,19 @@ impl Cpu {
         }
     }
     pub fn AND(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        // let a = args.0.try_into().unwrap();
     }
     // pub fn CMP(&mut self, args: Args) {todo!()}
     pub fn DEC(&mut self, args: Args) {
         self.ax = (u16::from(self.ax) - 1).into();
     }
     pub fn DIV(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        let a = args.0.try_into().unwrap();
 
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr),
-            Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            Value::Adr(adr) => self.ram.get_word(adr.into()),
+            Value::Imm(imm) => imm.into(),
         } as u32;
         let r = u16::from(self.ax) as u32;
 
@@ -173,34 +95,32 @@ impl Cpu {
     }
     // pub fn INT(&mut self) {todo!()}
     pub fn JMP(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        let a = args.0.try_into().unwrap();
 
         let ip = match a {
-            Value::Reg(reg) => (*self.get_reg(reg)).clone().into(),
+            Value::Reg(reg) => (*self.get_reg(reg)).clone().get(),
             Value::Imm(imm) => imm,
             _ => panic!("Type error"),
         };
-        self.ip = Register::from(ip);
+        self.ip.set(ip);
     }
     // TODO: JUMPS
     pub fn MOV(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
-        let b = args.1.expect("Wrong number of arguments");
+        let a = args.0.try_into().unwrap();
+        let b = args.1.try_into().unwrap();
 
         match a {
-            Value::Reg(mut regA) => {
+            Value::Reg(regA) => {
                 match b {
                     Value::Reg(regB) => *self.get_reg(regA) = *self.get_reg(regB),
-                    Value::Adr(_) => panic!("Second argument to MOV cannot be an address in memory"),
-                    Value::Imm(imm) => *self.get_reg(regA) = imm.into(),
+                    Value::Imm(imm) => self.get_reg(regA).set(imm.into()),
                     _ => panic!("Type error"),
                 }
             },
             Value::Adr(adr) => {
                 match b {
-                    Value::Reg(regB) => self.ram.store_word(adr, Value16::from(*self.get_reg(regB))),
-                    Value::Adr(_) => panic!("Second argument to MOV cannot be an address in memory"),
-                    Value::Imm(imm) => todo!(),
+                    Value::Reg(regB) => self.ram.store_word(adr.into(), (u16::from(*self.get_reg(regB))).into()),
+                    Value::Imm(imm) => self.ram.store_word(adr.into(), imm.into()),
                     _ => panic!("Type error"),
                 }
             },
@@ -208,12 +128,12 @@ impl Cpu {
         }
     }
     pub fn MUL(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        let a = args.0.try_into().unwrap();
 
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr),
-            Value::Imm(imm) => imm,
+            Value::Adr(adr) => self.ram.get_word(adr.into()),
+            Value::Imm(imm) => imm.into(),
             _ => panic!("Type error"),
         } as u32;
         let r = u16::from(self.ax) as u32;
@@ -229,15 +149,15 @@ impl Cpu {
     pub fn NOP(&mut self, args: Args) {
     }
     pub fn NOT(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        // let a = args.0.try_into().unwrap();
     }
     pub fn OR(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        // let a = args.0.try_into().unwrap();
     }
     pub fn POP(&mut self, args: Args) {
     }
     pub fn PUSH(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        // let a = args.0.try_into().unwrap();
     }
     pub fn RCR(&mut self, args: Args) {
     }
@@ -248,13 +168,13 @@ impl Cpu {
     pub fn ROL(&mut self, args: Args) {
     }
     pub fn SUB(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        let a = args.0.try_into().unwrap();
 
         // this may not work i literally just swapped + to - and it might've broken things
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr),
-            Value::Imm(imm) => imm,
+            Value::Adr(adr) => self.ram.get_word(adr.into()),
+            Value::Imm(imm) => imm.into(),
             _ => panic!("Type error"),
         } as u32;
         let r = u16::from(self.ax) as u32;
@@ -267,7 +187,7 @@ impl Cpu {
         }
     }
     pub fn XOR(&mut self, args: Args) {
-        let a = args.0.expect("Wrong number of arguments");
+        // let a = args.0.try_into().unwrap();
     }
 
     fn read_program_rom(&mut self) -> u8 {
@@ -280,17 +200,17 @@ impl Cpu {
         let instruction = Instruction::try_from(self.read_program_rom())?;
         let types = self.read_program_rom();
         let operand1 = match types & 0b1100 {
-            0b0000 => None,
-            0b0100 => Some(Value::Reg(self.read_program_rom())),
-            0b1000 => Some(Value::Adr(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
-            0b1100 => Some(Value::Imm(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
+            0b0000 => Arg::None,
+            0b0100 => Arg::Reg(self.read_program_rom()),
+            0b1000 => Arg::Adr(Word::new(self.read_program_rom(), self.read_program_rom())),
+            0b1100 => Arg::Imm(Word::new(self.read_program_rom(), self.read_program_rom())),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let operand2 = match types & 0b0011 {
-            0b0000 => None,
-            0b0001 => Some(Value::Reg(self.read_program_rom())),
-            0b0010 => Some(Value::Adr(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
-            0b0011 => Some(Value::Imm(Value16 { low: self.read_program_rom(), high: self.read_program_rom() }.into())),
+            0b0000 => Arg::None,
+            0b0001 => Arg::Reg(self.read_program_rom()),
+            0b1000 => Arg::Adr(Word::new(self.read_program_rom(), self.read_program_rom())),
+            0b1100 => Arg::Imm(Word::new(self.read_program_rom(), self.read_program_rom())),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let call = InstructionCall {
@@ -312,35 +232,14 @@ impl Cpu {
 impl Default for Cpu {
     fn default() -> Self {
         Self {
-            ram: Ram::default(),
-            ax: Register {
-                index: 0,
-                ..Register::default()
-            },
-            bx: Register {
-                index: 1,
-                ..Register::default()
-            },
-            cx: Register {
-                index: 2,
-                ..Register::default()
-            },
-            dx: Register {
-                index: 3,
-                ..Register::default()
-            },
-            sp: Register {
-                index: 4,
-                ..Register::default()
-            },
-            ip: Register {
-                index: 5,
-                ..Register::default()
-            },
-            flag: Register {
-                index: 6,
-                ..Register::default()
-            },
+            ram: Default::default(),
+            ax: Register::new(0),
+            bx: Register::new(1),
+            cx: Register::new(2),
+            dx: Register::new(3),
+            sp: Register::new(4),
+            ip: Register::new(5),
+            flag: Register::new(6),
         }
     }
 }

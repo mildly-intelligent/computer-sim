@@ -1,7 +1,6 @@
-use crate::error::AssemblerError;
-use crate::cpu::Value16;
+use crate::{error::AssemblerError, values::Word};
 
-use std::{collections::VecDeque, fmt::{Display, UpperHex}};
+use std::{fmt::{Display, UpperHex}};
 
 /// Number of bytes in ram.
 /// Large enough to be accessed with a 16-bit address
@@ -59,13 +58,13 @@ impl Ram {
     /// ## Example
     /// ```
     /// let mut ram = computer::memory::Ram::default();
-    /// ram.store_word(0x0050, computer::cpu::Value16::from(0x4237));
+    /// ram.store_word(0x0050, computer::values::Word::from(0x4237));
     /// assert_eq!(ram.get(0x0050), 0x37);
     /// assert_eq!(ram.get(0x0051), 0x42);
     /// ```
-    pub fn store_word(&mut self, addr: u16, value: Value16) {
-        self.0[addr as usize] = value.low;
-        self.0[addr as usize + 1] = value.high;
+    pub fn store_word(&mut self, addr: u16, value: Word) {
+        self.0[addr as usize] = value.low();
+        self.0[addr as usize + 1] = value.high();
     }
 
     pub fn store_bytes(&mut self, addr: u16, bytes: Vec<u8>) {
@@ -225,6 +224,10 @@ pub struct Register {
     pub low: u8,
 }
 impl Register {
+    pub fn new(index: u8) -> Self {
+        Self { index, ..Default::default() }
+    }
+
     /// Gets the bytes in little-endian form
     /// ## Example
     /// ```
@@ -233,6 +236,15 @@ impl Register {
     /// ```
     pub fn raw(self) -> u16 {
         ((self.low as u16) << 8) + self.high as u16
+    }
+
+    pub fn set(&mut self, word: Word) {
+        self.high = word.high();
+        self.low = word.low();
+    }
+
+    pub fn get(self) -> Word {
+        Word::new(self.low, self.high)
     }
 }
 impl std::fmt::Display for Register {

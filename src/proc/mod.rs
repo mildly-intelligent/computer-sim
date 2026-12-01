@@ -4,19 +4,20 @@ pub mod assembler;
 use std::fmt::Display;
 
 use crate::error::{AssemblerError, RuntimeError};
-use crate::cpu::{Cpu, Value, Value16};
+use crate::cpu::Cpu;
+use crate::values::{Arg, Value, Word};
 
 /// The argument(s) to an instruction. Stores 0/1/2 values.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Args(pub Option<Value>, pub Option<Value>);
+pub struct Args(pub Arg, pub Arg);
 impl Args {
     /// Tries to create a new value. Will fail if one tries to set `arg2` but not `arg1`
     /// ## Example
     /// ```should_panic
     /// computer::proc::Args::try_new(None, Some(computer::cpu::Value::Imm(0))).unwrap();
     /// ```
-    pub fn try_new(arg1: Option<Value>, arg2: Option<Value>) -> Result<Self, ()> {
-        if arg1.is_none() && arg2.is_some() {
+    pub fn try_new(arg1: Arg, arg2: Arg) -> Result<Self, ()> {
+        if arg1.is_none() && !arg2.is_none() {
             Err(())
         } else {
             Ok(Self(arg1, arg2))
@@ -32,7 +33,7 @@ impl Args {
     pub fn num(&self) -> usize {
         [&self.0, &self.1].iter()
             .cloned()
-            .flatten()
+            .filter(|a| **a != Arg::None)
             .count()
     }
 
@@ -44,22 +45,18 @@ impl Args {
     /// ```
     pub fn get_types(&self) -> u8 {
         let a: u8 = match &self.0 {
-            None => 0b00,
-            Some(value) => match value {
-                Value::Reg(_) => 0b01,
-                Value::Adr(_) => 0b10,
-                Value::Lbl(_)  |
-                Value::Imm(_) => 0b11,
-            }
+            Arg::None   => 0b00,
+            Arg::Reg(_) => 0b01,
+            Arg::Adr(_) => 0b10,
+            Arg::Lbl(_)  |
+            Arg::Imm(_) => 0b11,
         };
         let b: u8 = match &self.1 {
-            None => 0b00,
-            Some(value) => match value {
-                Value::Reg(_) => 0b01,
-                Value::Adr(_) => 0b10,
-                Value::Lbl(_)  |
-                Value::Imm(_) => 0b11,
-            }
+            Arg::None   => 0b00,
+            Arg::Reg(_) => 0b01,
+            Arg::Adr(_) => 0b10,
+            Arg::Lbl(_)  |
+            Arg::Imm(_) => 0b11,
         };
 
         (a << 2) + b
@@ -82,15 +79,11 @@ impl Args {
         }
     }
 }
-impl<'a> Into<(Option<(u8, u8)>, Option<(u8, u8)>)> for Args {
-    fn into(self) -> (Option<(u8, u8)>, Option<(u8, u8)>) {
+impl<'a> Into<(Option<Word>, Option<Word>)> for Args {
+    fn into(self) -> (Option<Word>, Option<Word>) {
         (
-            self.0
-                .and_then(|a| Some(Value16::from(&a)))
-                .and_then(|a| Some((a.low, a.high))),
-            self.1
-                .and_then(|a| Some(Value16::from(&a)))
-                .and_then(|a| Some((a.low, a.high))),
+            Value::try_from(self.0).ok().and_then(|a| Some(a.into())),
+            Value::try_from(self.1).ok().and_then(|a| Some(a.into())),
         )
     }
 }
@@ -276,7 +269,7 @@ pub struct InstructionCall {
 }
 impl InstructionCall {
     /// Tries to create a new call, will return [Err] for the same reasons as [Args::try_new]
-    pub fn try_new(instruction: Instruction, arg1: Option<Value>, arg2: Option<Value>) -> Result<Self, ()> {
+    pub fn try_new(instruction: Instruction, arg1: Arg, arg2: Arg) -> Result<Self, ()> {
         Ok(Self {
             instruction,
             args: Args::try_new(arg1, arg2)?,
@@ -290,25 +283,25 @@ impl InstructionCall {
         match self.args.num() {
             0 => (),
             1 => {
-                if let Value::Reg(reg) = self.args.0.clone().unwrap() {
+                if let Arg::Reg(reg) = self.args.0.clone() {
                     bytes.push(reg);
                 } else {
-                    bytes.push(arg1.unwrap().0);
-                    bytes.push(arg1.unwrap().1);
+                    bytes.push(arg1.unwrap().low());
+                    bytes.push(arg1.unwrap().high());
                 }
             },
             2 => {
-                if let Value::Reg(reg) = self.args.0.clone().unwrap() {
+                if let Arg::Reg(reg) = self.args.0.clone() {
                     bytes.push(reg);
                 } else {
-                    bytes.push(arg1.unwrap().0);
-                    bytes.push(arg1.unwrap().1);
+                    bytes.push(arg1.unwrap().low());
+                    bytes.push(arg1.unwrap().high());
                 }
-                if let Value::Reg(reg) = self.args.1.clone().unwrap() {
+                if let Arg::Reg(reg) = self.args.1.clone() {
                     bytes.push(reg);
                 } else {
-                    bytes.push(arg2.unwrap().0);
-                    bytes.push(arg2.unwrap().1);
+                    bytes.push(arg2.unwrap().low());
+                    bytes.push(arg2.unwrap().high());
                 }
             },
             _ => panic!("unreachable"),
@@ -331,8 +324,8 @@ impl Display for InstructionCall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.args.num() {
             0 => write!(f, "{}()", self.instruction),
-            1 => write!(f, "{}({})", self.instruction, self.args.0.clone().unwrap()),
-            2 => write!(f, "{}({}, {})", self.instruction, self.args.0.clone().unwrap(), self.args.1.clone().unwrap()),
+            1 => write!(f, "{}({})", self.instruction, Value::try_from(self.args.0.clone()).unwrap()),
+            2 => write!(f, "{}({}, {})", self.instruction, Value::try_from(self.args.0.clone()).unwrap(), Value::try_from(self.args.1.clone()).unwrap()),
             _ => panic!("unreachable"),
         }
     }

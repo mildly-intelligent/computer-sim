@@ -46,7 +46,7 @@ fn ram_store_word_1() {
     let mut ram = Ram::default();
 
     let reg: Box<Register> = Box::new(Register::from(0x3F6A));
-    ram.store_word(0x38A2, computer::cpu::Value16::from(*reg.clone()));
+    ram.store_word(0x38A2, computer::values::Word::from(reg.clone().get()));
     // Make sure it doesn't expand past limits
     assert_eq!(ram.get(0x38A2-1), 0x00);
     assert_eq!(ram.get(0x38A2), reg.low);
@@ -59,7 +59,7 @@ fn ram_store_word_2() {
     let mut ram = Ram::default();
 
     let reg: Box<Register> = Box::new(Register::from(0x1112));
-    ram.store_word(0x7E39, computer::cpu::Value16::from(*reg.clone()));
+    ram.store_word(0x7E39, computer::values::Word::from(reg.clone().get()));
     // Make sure it doesn't expand past limits
     assert_eq!(ram.get(0x7E39-1), 0x00);
     assert_eq!(ram.get(0x7E39), reg.low);
@@ -72,7 +72,7 @@ fn ram_store_word_3() {
     let mut ram = Ram::default();
 
     let reg: Box<Register> = Box::new(Register::from(0x53C7));
-    ram.store_word(0x0146, computer::cpu::Value16::from(*reg.clone()));
+    ram.store_word(0x0146, computer::values::Word::from(reg.clone().get()));
     // Make sure it doesn't expand past limits
     assert_eq!(ram.get(0x0146-1), 0x00);
     assert_eq!(ram.get(0x0146), reg.low);
@@ -86,7 +86,7 @@ fn ram_load_1() {
     let mut ram = Ram::default();
     
     let reg1: Box<Register> = Box::new(Register::from(0x3F6A));
-    ram.store_word(0x38A2, computer::cpu::Value16::from(*reg1.clone()));
+    ram.store_word(0x38A2, computer::values::Word::from(reg1.clone().get()));
 
     let mut reg2 = Register::default();
     ram.load_reg(0x38A2, &mut reg2);
@@ -98,7 +98,7 @@ fn ram_load_2() {
     let mut ram = Ram::default();
     
     let reg1: Box<Register> = Box::new(Register::from(0x1112));
-    ram.store_word(0x7E39, computer::cpu::Value16::from(*reg1.clone()));
+    ram.store_word(0x7E39, computer::values::Word::from(reg1.clone().get()));
 
     let mut reg2 = Register::default();
     ram.load_reg(0x7E39, &mut reg2);

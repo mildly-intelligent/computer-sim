@@ -1,4 +1,4 @@
-use crate::error::AssemblerError;
+use crate::{error::AssemblerError, values::Word};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 #[derive(Debug, PartialEq, Clone)]
@@ -12,8 +12,8 @@ pub enum Token {
     Operand(Box<Token>),
     Comment,
     Blank,
-    Immediate(u16),
-    Address(u16),
+    Immediate(Word),
+    Address(Word),
     Register(u8),
     NewLabel(u8),
     Label(u8),
@@ -51,12 +51,12 @@ impl TryFrom<UnqualifiedToken> for Token {
                     .and_then(|a| Ok(Token::Instruction(a)))
             },
             UnqualifiedToken::Immediate(imm) => {
-                let value: u16 = imm.parse::<u16>()
+                let value = imm.parse::<u16>()
                     .or_else(|a| Err(match a.kind() {
                         std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow(imm),
                         _ => AssemblerError::NumericParseError(imm),
                     }))?;
-                Ok(Token::Immediate(value))
+                Ok(Token::Immediate(value.into()))
             },
             UnqualifiedToken::ImmediateHex(imm) => {
                 if !imm.chars().all(|a| char::is_ascii_hexdigit(&a)) {
@@ -67,7 +67,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                         std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow("0x".to_owned() + &imm),
                         _ => AssemblerError::HexParseError("0x".to_owned() + &imm),
                     }))?;
-                Ok(Token::Immediate(value))
+                Ok(Token::Immediate(value.into()))
             },
             UnqualifiedToken::Address(adr) => {
                 if !adr.chars().all(|a| char::is_ascii_hexdigit(&a)) {
@@ -78,7 +78,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                         std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow("$0x".to_owned() + &adr),
                         _ => AssemblerError::HexParseError("$0x".to_owned() + &adr),
                     }))?;
-                Ok(Token::Address(value))
+                Ok(Token::Address(value.into()))
             },
             UnqualifiedToken::Register(reg) => {
                 match reg.as_str() {
