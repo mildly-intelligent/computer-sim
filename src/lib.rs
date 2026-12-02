@@ -2,10 +2,17 @@
 pub mod memory;
 /// Contains objects for the CPU and processing
 pub mod cpu;
+/// Helper structs and enums for storing values
 pub mod values;
 /// Code for processing and running machine code
 pub mod proc;
+/// Error types
 pub mod error;
+
+mod internal_prelude {
+    pub use crate::error::*;
+    pub use crate::values::*;
+}
 
 pub mod prelude {
     pub use crate::cpu::Cpu;

@@ -1,23 +1,32 @@
+/// Splits the text into easy to parse, nested tokens
 mod tokenize;
 
 #[cfg(test)]
 mod test;
 
+use crate::internal_prelude::*;
 pub use tokenize::Token;
-use crate::values::Arg;
-use crate::proc::InstructionCall;
-use crate::error::AssemblerError;
+use crate::proc::InstructionCall as IC;
 
 use std::collections::HashMap;
 
+/// Possible things a line of code can be
 #[derive(Debug, PartialEq)]
 enum Line {
-    Call(InstructionCall),
+    /// Instruction call
+    Call(IC),
+    /// Label creation
     Label(u8),
+    /// Comment
     Comment,
+    /// Blank line
     Blank,
 }
 
+/// First pass of the assembler
+/// 
+/// Parses the tokens into individual lines.
+/// Also turns [Token::Op]s into an integrated [instruction call](IC) that can be ran on the cpu.
 fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
     let mut calls = Vec::new();
 
@@ -54,7 +63,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
                     }
                 } else { Arg::None })?;
 
-                calls.push(Line::Call(InstructionCall::try_new(instruction, arg1, arg2).unwrap()));
+                calls.push(Line::Call(IC::try_new(instruction, arg1, arg2).unwrap()));
             },
             Token::NewLabel(lbl) => calls.push(Line::Label(lbl)),
             Token::Comment => calls.push(Line::Comment),
@@ -66,6 +75,10 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
     Ok(calls)
 }
 
+/// Second pass of the assembler.
+/// 
+/// Qualifies labels and replaces them with byte indices.
+/// Also strips [Line::Comment]s and [Line::Blank] lines.
 fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, AssemblerError> {
     let mut bytes = Vec::new();
 
@@ -90,6 +103,7 @@ fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, AssemblerError> {
     Ok(bytes)
 }
 
+/// Assembles an assembly string into bytes
 pub fn assemble(asm: String) -> Result<Vec<u8>, AssemblerError> {
     let tokens = tokenize::tokenize(asm)?;
     let pass1 = assemble_pass1(tokens)?;

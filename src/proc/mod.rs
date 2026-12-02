@@ -1,20 +1,22 @@
-/// Code for the assembler
+/// Assembles code into bytes
 pub mod assembler;
+
+use crate::internal_prelude::*;
+use crate::cpu::Cpu;
 
 use std::fmt::Display;
 
-use crate::error::{AssemblerError, RuntimeError};
-use crate::cpu::Cpu;
-use crate::values::{Arg, Args, Args0, Args1, Args2, Value, Word};
-
-/// The argument(s) to an instruction. Stores 0/1/2 values.
+/// Similar to [Args] however, the key difference is that
+/// this stores all numbers of arguments in one struct as opposed to an enum
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct _Args(pub Arg, pub Arg);
 impl _Args {
-    /// Tries to create a new value. Will fail if one tries to set `arg2` but not `arg1`
+    /// Tries to create a new value. Returns [Err] if `arg1` is [Arg::None] but `arg2` isn't.
     /// ## Example
+    /// ### ! Fails !
     /// ```should_panic
-    /// computer::proc::Args::try_new(None, Some(computer::cpu::Value::Imm(0))).unwrap();
+    /// use computer::{proc::_Args, values::Arg};
+    /// _Args::try_new(Arg::None, Arg::Imm(0.into())).unwrap();
     /// ```
     pub fn try_new(arg1: Arg, arg2: Arg) -> Result<Self, ()> {
         if arg1.is_none() && arg2.is_some() {
@@ -27,7 +29,8 @@ impl _Args {
     /// Gets the number of arguments in the group.
     /// ## Example
     /// ```
-    /// let args = computer::proc::Args::try_new(Some(computer::cpu::Value::Imm(0)), None).unwrap();
+    /// use computer::{proc::_Args, values::Arg};
+    /// let args = _Args::try_new(Arg::Imm(0.into()), Arg::None).unwrap();
     /// assert_eq!(args.num(), 1);
     /// ```
     pub fn num(&self) -> usize {
@@ -40,7 +43,8 @@ impl _Args {
     /// Gets the types of the two arguments as a 4-bit chunk
     /// ## Example
     /// ```
-    /// let args = computer::proc::Args::try_new(Some(computer::cpu::Value::Imm(0)), Some(computer::cpu::Value::Reg(0))).unwrap();
+    /// use computer::{proc::_Args, values::Arg};
+    /// let args = _Args::try_new(Arg::Imm(0.into()), Arg::Reg(0)).unwrap();
     /// assert_eq!(args.get_types(), 0b1101);
     /// ```
     pub fn get_types(&self) -> u8 {
@@ -62,6 +66,13 @@ impl _Args {
         (a << 2) + b
     }
 
+    /// Gets the size in bytes of the value
+    /// # Example
+    /// ```
+    /// use computer::{proc::_Args, values::Arg};
+    /// let args = _Args::try_new(Arg::Imm(0.into()), Arg::Reg(0)).unwrap();
+    /// assert_eq!(args.get_size(), 3);
+    /// ```
     pub fn get_size(&self) -> usize {
         (match self.get_types() & 0b1100 {
             0b0000 => 0,
@@ -144,10 +155,12 @@ pub enum Instruction {
     MOV =  0x13,
 }
 impl Instruction {
+    /// Gets the opcode of the instruction
     pub fn get_opcode(self) -> u8 {
         self as isize as u8
     }
 
+    /// Gets the number of arguments an instruction takes
     pub fn num_args(self) -> u8 {
         match self {
             Self::DEC  |
@@ -272,7 +285,7 @@ pub struct InstructionCall {
     pub args: _Args,
 }
 impl InstructionCall {
-    /// Tries to create a new call, will return [Err] for the same reasons as [Args::try_new]
+    /// Tries to create a new call, will return [Err] under the same conditions as [Args::try_new]
     pub fn try_new(instruction: Instruction, arg1: Arg, arg2: Arg) -> Result<Self, ()> {
         Ok(Self {
             instruction,
@@ -281,6 +294,16 @@ impl InstructionCall {
     }
 
     /// Gets the byte string for the full call
+    /// # Example
+    /// ```
+    /// use computer::{proc::{InstructionCall as IC, Instruction, _Args}, values::Arg};
+    /// let call = IC::try_new(
+    ///     Instruction::PUSH,
+    ///     Arg::Imm(5.into()),
+    ///     Arg::None,
+    /// ).unwrap();
+    /// assert_eq!(call.as_bytes(), vec![0x10, 0b1100, 0x05, 0x00]);
+    /// ```
     pub fn as_bytes(&self) -> Vec<u8> {
         let (arg1, arg2) = self.args.into();
         let mut bytes = vec![self.instruction.clone().get_opcode(), self.args.get_types()];

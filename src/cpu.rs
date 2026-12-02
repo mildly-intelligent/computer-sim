@@ -1,5 +1,4 @@
-use crate::error::RuntimeError;
-use crate::values::{Arg, Args0, Args1, Args2, Value, Word};
+use crate::internal_prelude::*;
 use crate::{memory::{Flags, Ram, Register}, proc::{Instruction, InstructionCall}};
 
 /// CPU state container
@@ -28,7 +27,8 @@ impl Cpu {
     /// Gets the CPU's nth register
     /// ## Example
     /// ```
-    /// let cpu = computer::cpu::Cpu::default();
+    /// use computer::cpu::Cpu;
+    /// let cpu = Cpu::default();
     /// assert_eq!(*cpu.get_reg(2), cpu.cx);
     /// ```
     pub fn get_reg(&self, index: u8) -> Box<Register> {
@@ -171,12 +171,14 @@ impl Cpu {
     pub fn XOR(&mut self, Args1(a): Args1) {
     }
 
+    /// Reads a single byte from the program ROM and advances the ip
     fn read_program_rom(&mut self) -> u8 {
         let out = self.ram.get(u16::from(self.ip) + 0xC000);
         self.ip += 1;
         out
     }
 
+    /// Reads a full call from the program ROM
     fn read_instruction(&mut self) -> Result<InstructionCall, RuntimeError> {
         let instruction = Instruction::try_from(self.read_program_rom())?;
         let types = self.read_program_rom();
@@ -204,6 +206,7 @@ impl Cpu {
         Ok(call)
     }
 
+    /// Runs the cpu!!
     pub fn run(&mut self) -> Result<(), RuntimeError> {
         loop {
             self.read_instruction()?.run(self)?

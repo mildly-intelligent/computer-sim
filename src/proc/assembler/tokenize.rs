@@ -1,26 +1,44 @@
-use crate::{error::AssemblerError, values::Word};
+use crate::internal_prelude::*;
+
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+/// Easy to parse chunk of code
 #[derive(Debug, PartialEq, Clone)]
 #[allow(private_interfaces)]
 pub enum Token {
+    /// Full instruction call
     Op(Box<Token>, Box<Token>),
+    /// Instruction name
     Instruction(crate::proc::Instruction),
+    /// Group of [Token::Operand]s for no operand instructions
     Operands0,
+    /// Group of [Token::Operand]s for single operand instructions
     Operands1(Box<Token>),
+    /// Group of [Token::Operand]s for double operand instructions
     Operands2(Box<Token>, Box<Token>),
+    /// A single operand
     Operand(Box<Token>),
+    /// Comment
     Comment,
+    /// Blank line (unused)
     Blank,
+    /// Immediate value
     Immediate(Word),
+    /// Address in memory
     Address(Word),
+    /// Cpu [register](crate::memory::Register)
     Register(u8),
+    /// Line that creates a new [Token::Label]
     NewLabel(u8),
+    /// Pointer to a line in the code
     Label(u8),
+    /// Unprocessed word in the asm
     Word(String),
+    /// See [UnqualifiedToken]
     Unqualified(UnqualifiedToken),
 }
 impl Token {
+    /// Returns true if the token can be used in [Token::Operand]
     pub fn is_operand(&self) -> bool {
         match self {
             Self::Op(_,_)         |
@@ -109,14 +127,24 @@ impl TryFrom<UnqualifiedToken> for Token {
     }
 }
 
+/// Raw string representations of a token.
+/// These tokens are not given qualified values.
+/// For example, the difference between `UnqualifiedToken::Register("ax")` and `Token::Register(0)`
 #[derive(Debug, PartialEq, Clone)]
 pub(super) enum UnqualifiedToken {
+    /// See [Token::Instruction]
     Instruction(String),
+    /// Immediate value (decimal)
     Immediate(String),
+    /// Immediate value (hexadecimal)
     ImmediateHex(String),
+    /// See [Token::Address]
     Address(String),
+    /// See [Token::Register]
     Register(String),
+    /// See [Token::NewLabel]
     NewLabel(String),
+    /// See [Token::Label]
     Label(String),
 }
 impl TryFrom<String> for UnqualifiedToken {
@@ -145,8 +173,9 @@ impl TryFrom<String> for UnqualifiedToken {
 
 /// First pass of the tokenization process.
 /// 
-/// Separates out [comments](Token::Comment) and splits lines into individual [words](Token::Word) (separates by space)
-pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token>, AssemblerError> {
+/// Separates out [comments](Token::Comment) and [blank lines](Token::Blank)
+/// and splits lines into individual [words](Token::Word) (separates by space)
+pub(super) fn tokenize_pass1(asm: String) -> Result<Vec<Token>, AssemblerError> {
     let lines = asm.split('\n').collect::<Vec<_>>();
     let mut tokens = Vec::new();
 
@@ -171,8 +200,8 @@ pub(super) fn tokenize_pass1<'a>(asm: String) -> Result<Vec<Token>, AssemblerErr
 
 /// Second pass of the tokenization process
 /// 
-/// Converts [Token::Word] into unqualified tokens. See [UnqualifiedToken] for a description on what that means
-pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
+/// Converts [Token::Word] into [unqualified tokens](UnqualifiedToken).
+pub(super) fn tokenize_pass2(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -187,8 +216,8 @@ pub(super) fn tokenize_pass2<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, Assem
 
 /// Third pass of the tokenization process
 /// 
-/// Converts the [unqualified](UnqualifiedToken) tokens into qualified tokens. 
-pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
+/// Converts the [unqualified tokens](UnqualifiedToken) into qualified [Token]s. 
+pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -203,12 +232,13 @@ pub(super) fn tokenize_pass3<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, Assem
 
 /// Fourth pass of the tokenization process
 /// 
-/// Turns the flattened token list into a tree.
+/// Turns the flattened token list into a tree of nested [Token]s.
 /// ## Examples
 /// ```ignore
 ///     let start = vec![Instruction(0x13), Register(0), Immediate(6)];
-///     // For illustrative purposes, things that would be wrapped in a `Box::new` have been replaced with a reference
-///     assert_eq!(tokenize_pass4(start).unwrap(), vec![Op(&Instruction(0x13)), &Operands2(&Operand(&Register(0)), &Operand(&Immediate(6)))]);
+///     // Nested tokens are all boxed, for illustrative purposes, those have been removed here
+///     // In addition, values that should be `Word`s are `u16`s instead
+///     assert_eq!(tokenize_pass4(start).unwrap(), vec![Op(Instruction(0x13)), Operands2(Operand(Register(0)), Operand(Immediate(6)))]);
 /// ```
 pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
     let mut tokens_out = Vec::new();
@@ -264,6 +294,7 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, Assem
     Ok(tokens_out)
 }
 
+/// Converts a string of assembly into a list of nested [Token]s
 pub(super) fn tokenize(asm: String) -> Result<Vec<Token>, AssemblerError> {
     let pass1 = tokenize_pass1(asm)?;
     let pass2 = tokenize_pass2(pass1)?;

@@ -1,4 +1,4 @@
-use crate::{error::AssemblerError, values::Word};
+use crate::internal_prelude::*;
 
 use std::{fmt::{Display, UpperHex}};
 
