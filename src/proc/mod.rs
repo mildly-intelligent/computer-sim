@@ -103,8 +103,7 @@ impl TryInto<Args0> for _Args {
     fn try_into(self) -> Result<Args0, Self::Error> {
         match self.into() {
             Args::Args0(args0) => Ok(args0),
-            Args::Args1(_) => todo!(),
-            Args::Args2(_) => todo!(),
+            _ => Err(RuntimeError::WrongNumberArgs { expect: 0, got: self.num() })
         }
     }
 }
@@ -112,9 +111,8 @@ impl TryInto<Args1> for _Args {
     type Error = RuntimeError;
     fn try_into(self) -> Result<Args1, Self::Error> {
         match self.into() {
-            Args::Args0(_) => todo!(),
             Args::Args1(args1) => Ok(args1),
-            Args::Args2(_) => todo!(),
+            _ => Err(RuntimeError::WrongNumberArgs { expect: 1, got: self.num() })
         }
     }
 }
@@ -122,9 +120,8 @@ impl TryInto<Args2> for _Args {
     type Error = RuntimeError;
     fn try_into(self) -> Result<Args2, Self::Error> {
         match self.into() {
-            Args::Args1(_) => todo!(),
-            Args::Args0(_) => todo!(),
             Args::Args2(args2) => Ok(args2),
+            _ => Err(RuntimeError::WrongNumberArgs { expect: 2, got: self.num() }),
         }
     }
 }
@@ -155,19 +152,19 @@ impl Instruction {
     /// Gets the number of arguments an instruction takes
     pub fn num_args(self) -> u8 {
         match self {
-            Self::DEC  |
-            Self::HLT  |
-            Self::INC  |
-            Self::NOP  |
-            Self::POP => 0,
-            Self::ADD  |
-            Self::DIV  |
-            Self::INT  |
-            Self::JMP  |
-            Self::MUL  |
-            Self::PUSH |
-            Self::SUB => 1,
-            Self::MOV => 2,
+            Self::HLT   |
+            Self::NOP  => 0,
+            Self::DEC   |
+            Self::INC   |
+            Self::POP   |
+            Self::INT   |
+            Self::JMP   |
+            Self::PUSH => 1,
+            Self::DIV   |
+            Self::MUL   |
+            Self::ADD   |
+            Self::SUB   |
+            Self::MOV  => 2,
         }
     }
 }

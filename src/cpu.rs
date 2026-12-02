@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use crate::internal_prelude::*;
 use crate::{memory::{Flags, Ram, Register}, proc::{Instruction, InstructionCall}};
 
@@ -19,7 +21,7 @@ pub struct Cpu {
     /// Instruction pointer register
     pub ip: Register,
     /// Program state
-    pub flag: Register,
+    pub flags: Register,
 }
 #[allow(non_snake_case)]
 #[allow(unused)]
@@ -39,7 +41,7 @@ impl Cpu {
             3 => Box::new(self.dx),
             4 => Box::new(self.sp),
             5 => Box::new(self.ip),
-            6 => Box::new(self.flag),
+            6 => Box::new(self.flags),
             _ => panic!(),
         }
     }
@@ -57,7 +59,7 @@ impl Cpu {
         let r = u16::from(*a) as u32;
 
         a.set((if b+r > u16::MAX.into() {
-            self.flag = self.flag | Flags::OF;
+            self.flags = self.flags | Flags::OF;
             (b + r) % u16::MAX as u32
         } else {
             b + r
@@ -84,7 +86,7 @@ impl Cpu {
         let r = u16::from(*a) as u32;
 
         a.set((if b/r > u16::MAX.into() {
-            self.flag = self.flag | Flags::OF;
+            self.flags = self.flags | Flags::OF;
             (b / r) % u16::MAX as u32
         } else {
             b / r
@@ -147,7 +149,7 @@ impl Cpu {
         let r = u16::from(*a) as u32;
 
         a.set((if b*r > u16::MAX.into() {
-            self.flag = self.flag | Flags::OF;
+            self.flags = self.flags | Flags::OF;
             (b * r) % u16::MAX as u32
         } else {
             b * r
@@ -170,7 +172,7 @@ impl Cpu {
             Value::Adr(word) => self.ram.get_word(word.into()).into(),
             Value::Imm(word) => word.into(),
         };
-        self.ram.store_word(self.sp.into(), a);
+        self.ram.store_word((self.sp.get() + 0x8000).into(), a);
         self.sp += 2;
     }
     pub fn SUB(&mut self, Args2(a,b): Args2) {
@@ -186,7 +188,7 @@ impl Cpu {
         let r = u16::from(*a) as u32;
 
         a.set((if b-r > u16::MAX.into() {
-            self.flag = self.flag | Flags::OF;
+            self.flags = self.flags | Flags::OF;
             (b - r) % u16::MAX as u32
         } else {
             b - r
@@ -214,8 +216,8 @@ impl Cpu {
         let operand2 = match types & 0b0011 {
             0b0000 => Arg::None,
             0b0001 => Arg::Reg(self.read_program_rom()),
-            0b1000 => Arg::Adr(Word::new(self.read_program_rom(), self.read_program_rom())),
-            0b1100 => Arg::Imm(Word::new(self.read_program_rom(), self.read_program_rom())),
+            0b0010 => Arg::Adr(Word::new(self.read_program_rom(), self.read_program_rom())),
+            0b0011 => Arg::Imm(Word::new(self.read_program_rom(), self.read_program_rom())),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let call = InstructionCall {
@@ -223,7 +225,7 @@ impl Cpu {
             args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
         
-        #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xC000);
+        // #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xC000);
 
         Ok(call)
     }
@@ -231,6 +233,7 @@ impl Cpu {
     /// Runs the cpu!!
     pub fn run(&mut self) -> Result<(), RuntimeError> {
         loop {
+            println!("{self}");
             self.read_instruction()?.run(self)?
         }
     }
@@ -245,7 +248,12 @@ impl Default for Cpu {
             dx: Register::new(3),
             sp: Register::new(4),
             ip: Register::new(5),
-            flag: Register::new(6),
+            flags: Register::new(6),
         }
+    }
+}
+impl Display for Cpu {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "%ax: {}\n%bx: {}\n%cx: {}\n%dx: {}\n%sp: {}\n%ip: {}\n%flags: {}\nRAM: {}", self.ax,self.bx,self.cx,self.dx,self.sp,self.ip,self.flags, self.ram)
     }
 }

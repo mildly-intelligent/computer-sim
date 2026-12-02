@@ -10,7 +10,10 @@ fn main() {
     let _ = cpu.ram.store_program(asm);
     cpu.ram.store_bytes(0x0600, vec![b'm', b'r', b'r', b'p', b' ', b'm', b'r', b'a', b'o', b'w', b'~', b' ', b':', b'3']);
 
-    println!("{:X}", cpu.ram);
+    println!("{cpu}");
+    cpu.get_reg(1).set(0x7543.into());
+    println!("{cpu}");
 
-    // cpu.run();
+    // let err = cpu.run().err();
+    // if let Some(e) = err { println!("{e}"); }
 }

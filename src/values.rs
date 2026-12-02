@@ -60,7 +60,7 @@ impl std::ops::Div<u16> for Word{
 
 impl From<Word> for u16 {
     fn from(value: Word) -> u16 {
-        (value.1 as u16) << 8 + value.0 as u16
+        ((value.1 as u16) << 8) + value.0 as u16
     }
 }
 impl Display for Word {

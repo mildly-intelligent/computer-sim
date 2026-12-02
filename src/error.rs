@@ -33,12 +33,14 @@ impl std::error::Error for AssemblerError {}
 pub enum RuntimeError {
     UnknownOpCode(u8),
     MalformedTypeByte(u8),
+    WrongNumberArgs{expect: usize, got: usize},
 }
 impl std::fmt::Display for RuntimeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnknownOpCode(op) => write!(f, "The instruction code '0x{op:02X}' does not exist"),
             Self::MalformedTypeByte(types) => write!(f, "The type byte '0b{types:04b}' is malformed"),
+            Self::WrongNumberArgs { expect, got } => write!(f, "Expected '{expect}' args, got '{got}'"),
         }
     }
 }

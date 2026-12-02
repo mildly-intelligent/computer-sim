@@ -113,7 +113,7 @@ impl Display for Ram {
         let stack = self.get_stack_mem();
         let prog = self.get_program_mem();
 
-        writeln!(f, "{main}\n\n{stack}\n\n{prog}")
+        writeln!(f, "==START RAM===\n{main}\n\n{stack}\n\n{prog}\n==END RAM==")
     }
 }
 impl UpperHex for Ram {
@@ -122,7 +122,7 @@ impl UpperHex for Ram {
         let stack = self.get_stack_mem();
         let prog = self.get_program_mem();
 
-        writeln!(f, "{main:X}\n\n{stack:X}\n\n{prog:X}")
+        writeln!(f, "===START RAM===\n{main:X}\n\n{stack:X}\n\n{prog:X}\n===END RAM===")
     }
 }
 
