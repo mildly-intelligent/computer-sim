@@ -22,6 +22,42 @@ impl From<u16> for Word {
         )
     }
 }
+impl std::ops::Add for Word{
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self::Output { (u16::from(self) + u16::from(rhs)).into() }
+}
+impl std::ops::Add<u16> for Word{
+    type Output = Self;
+    fn add(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+}
+
+impl std::ops::Sub for Word{
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self::Output { (u16::from(self) - u16::from(rhs)).into() }
+}
+impl std::ops::Sub<u16> for Word{
+    type Output = Self;
+    fn sub(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+}
+
+impl std::ops::Mul for Word{
+    type Output = Self;
+    fn mul(self, rhs: Self) -> Self::Output { (u16::from(self) * u16::from(rhs)).into() }
+}
+impl std::ops::Mul<u16> for Word{
+    type Output = Self;
+    fn mul(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+}
+
+impl std::ops::Div for Word{
+    type Output = Self;
+    fn div(self, rhs: Self) -> Self::Output { (u16::from(self) / u16::from(rhs)).into() }
+}
+impl std::ops::Div<u16> for Word{
+    type Output = Self;
+    fn div(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+}
+
 impl From<Word> for u16 {
     fn from(value: Word) -> u16 {
         (value.1 as u16) << 8 + value.0 as u16
