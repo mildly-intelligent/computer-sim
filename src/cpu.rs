@@ -1,6 +1,6 @@
 use crate::error::RuntimeError;
-use crate::values::{Arg, Value, Word};
-use crate::{memory::{Flags, Ram, Register}, proc::{Args, Instruction, InstructionCall}};
+use crate::values::{Arg, Args0, Args1, Args2, Value, Word};
+use crate::{memory::{Flags, Ram, Register}, proc::{Instruction, InstructionCall}};
 
 /// CPU state container
 pub struct Cpu {
@@ -44,12 +44,9 @@ impl Cpu {
         }
     }
 
-    pub fn ADC(&mut self, args: Args) {
-        // let a = args.0.try_into().unwrap();
+    pub fn ADC(&mut self, Args1(a): Args1) {
     }
-    pub fn ADD(&mut self, args: Args) {
-        let a = args.0.try_into().unwrap();
-
+    pub fn ADD(&mut self, Args1(a): Args1) {
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
             Value::Adr(adr) => self.ram.get_word(adr.into()),
@@ -64,16 +61,13 @@ impl Cpu {
             ((a+r) as u16).into()
         }
     }
-    pub fn AND(&mut self, args: Args) {
-        // let a = args.0.try_into().unwrap();
+    pub fn AND(&mut self, Args1(a): Args1) {
     }
     // pub fn CMP(&mut self, args: Args) {todo!()}
-    pub fn DEC(&mut self, args: Args) {
+    pub fn DEC(&mut self, args: Args0) {
         self.ax = (u16::from(self.ax) - 1).into();
     }
-    pub fn DIV(&mut self, args: Args) {
-        let a = args.0.try_into().unwrap();
-
+    pub fn DIV(&mut self, Args1(a): Args1) {
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
             Value::Adr(adr) => self.ram.get_word(adr.into()),
@@ -88,15 +82,13 @@ impl Cpu {
             ((a/r) as u16).into()
         }
     }
-    pub fn HLT(&mut self, args: Args) {
+    pub fn HLT(&mut self, args: Args0) {
     }
-    pub fn INC(&mut self, args: Args) {
+    pub fn INC(&mut self, args: Args0) {
         self.ax = (u16::from(self.ax) + 1).into();
     }
     // pub fn INT(&mut self) {todo!()}
-    pub fn JMP(&mut self, args: Args) {
-        let a = args.0.try_into().unwrap();
-
+    pub fn JMP(&mut self, Args1(a): Args1) {
         let ip = match a {
             Value::Reg(reg) => (*self.get_reg(reg)).clone().get(),
             Value::Imm(imm) => imm,
@@ -105,10 +97,7 @@ impl Cpu {
         self.ip.set(ip);
     }
     // TODO: JUMPS
-    pub fn MOV(&mut self, args: Args) {
-        let a = args.0.try_into().unwrap();
-        let b = args.1.try_into().unwrap();
-
+    pub fn MOV(&mut self, Args2(a, b): Args2) {
         match a {
             Value::Reg(regA) => {
                 match b {
@@ -127,9 +116,7 @@ impl Cpu {
             _ => panic!("Type error"),
         }
     }
-    pub fn MUL(&mut self, args: Args) {
-        let a = args.0.try_into().unwrap();
-
+    pub fn MUL(&mut self, Args1(a): Args1) {
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
             Value::Adr(adr) => self.ram.get_word(adr.into()),
@@ -146,30 +133,25 @@ impl Cpu {
         }
     }
     // pub fn NEG(&mut self) {todo!()}
-    pub fn NOP(&mut self, args: Args) {
+    pub fn NOP(&mut self, args: Args0) {
     }
-    pub fn NOT(&mut self, args: Args) {
-        // let a = args.0.try_into().unwrap();
+    pub fn NOT(&mut self, Args1(a): Args1) {
     }
-    pub fn OR(&mut self, args: Args) {
-        // let a = args.0.try_into().unwrap();
+    pub fn OR(&mut self, Args1(a): Args1) {
     }
-    pub fn POP(&mut self, args: Args) {
+    pub fn POP(&mut self, args: Args0) {
     }
-    pub fn PUSH(&mut self, args: Args) {
-        // let a = args.0.try_into().unwrap();
+    pub fn PUSH(&mut self, Args1(a): Args1) {
     }
-    pub fn RCR(&mut self, args: Args) {
+    pub fn RCR(&mut self, args: Args0) {
     }
-    pub fn RCL(&mut self, args: Args) {
+    pub fn RCL(&mut self, args: Args0) {
     }
-    pub fn ROR(&mut self, args: Args) {
+    pub fn ROR(&mut self, args: Args0) {
     }
-    pub fn ROL(&mut self, args: Args) {
+    pub fn ROL(&mut self, args: Args0) {
     }
-    pub fn SUB(&mut self, args: Args) {
-        let a = args.0.try_into().unwrap();
-
+    pub fn SUB(&mut self, Args1(a): Args1) {
         // this may not work i literally just swapped + to - and it might've broken things
         let a = match a {
             Value::Reg(reg) => u16::from(*self.get_reg(reg)),
@@ -186,8 +168,7 @@ impl Cpu {
             ((a-r) as u16).into()
         }
     }
-    pub fn XOR(&mut self, args: Args) {
-        // let a = args.0.try_into().unwrap();
+    pub fn XOR(&mut self, Args1(a): Args1) {
     }
 
     fn read_program_rom(&mut self) -> u8 {
@@ -215,7 +196,7 @@ impl Cpu {
         };
         let call = InstructionCall {
             instruction,
-            args: Args(operand1, operand2),
+            args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
         
         #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xC000);
@@ -225,7 +206,7 @@ impl Cpu {
 
     pub fn run(&mut self) -> Result<(), RuntimeError> {
         loop {
-            self.read_instruction()?.run(self)
+            self.read_instruction()?.run(self)?
         }
     }
 }

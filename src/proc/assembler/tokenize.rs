@@ -249,7 +249,7 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, Assem
 
                         Ok(Token::Op(Box::new(token.clone()), Box::new(Token::Operands2(operand1, operand2))))
                     },
-                    _ => panic!("unreachable"),
+                    _ => unreachable!(),
                 }
             },
             Token::NewLabel(_) => Ok(token.clone()),

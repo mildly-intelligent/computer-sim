@@ -5,7 +5,7 @@ mod test;
 
 pub use tokenize::Token;
 use crate::values::Arg;
-use crate::{cpu, proc::InstructionCall};
+use crate::proc::InstructionCall;
 use crate::error::AssemblerError;
 
 use std::collections::HashMap;
@@ -77,7 +77,7 @@ fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, AssemblerError> {
         match line {
             Line::Label(lbl) => { labels.insert(lbl, ip); },
             Line::Call(mut call) => {
-                ip += call.size() as u16;
+                ip += call.get_size() as u16;
                 if let Arg::Lbl(lbl) = call.args.0 {
                     call.args.0 = Arg::Imm((*labels.get(&lbl).unwrap()).into())
                 }

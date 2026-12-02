@@ -307,10 +307,7 @@ pub enum Flags {
     DF,
     /// Overflow flag
     OF,
-    /// I/O Privilege level (low)
-    IOPLL,
-    /// I/O Privilege level (high)
-    IOPLH,
+    // 00
     /// Nested Task flag
     NT,
     // 0
@@ -327,8 +324,6 @@ impl From<Flags> for u16 {
             Flags::IF =>    0b00000010_00000000,
             Flags::DF =>    0b00000100_00000000,
             Flags::OF =>    0b00001000_00000000,
-            Flags::IOPLL => 0b00010000_00000000,
-            Flags::IOPLH => 0b00100000_00000000,
             Flags::NT =>    0b01000000_00000000,
         }
     }

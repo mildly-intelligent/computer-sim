@@ -5,19 +5,19 @@ use std::fmt::Display;
 
 use crate::error::{AssemblerError, RuntimeError};
 use crate::cpu::Cpu;
-use crate::values::{Arg, Value, Word};
+use crate::values::{Arg, Args, Args0, Args1, Args2, Value, Word};
 
 /// The argument(s) to an instruction. Stores 0/1/2 values.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Args(pub Arg, pub Arg);
-impl Args {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct _Args(pub Arg, pub Arg);
+impl _Args {
     /// Tries to create a new value. Will fail if one tries to set `arg2` but not `arg1`
     /// ## Example
     /// ```should_panic
     /// computer::proc::Args::try_new(None, Some(computer::cpu::Value::Imm(0))).unwrap();
     /// ```
     pub fn try_new(arg1: Arg, arg2: Arg) -> Result<Self, ()> {
-        if arg1.is_none() && !arg2.is_none() {
+        if arg1.is_none() && arg2.is_some() {
             Err(())
         } else {
             Ok(Self(arg1, arg2))
@@ -62,29 +62,59 @@ impl Args {
         (a << 2) + b
     }
 
-    pub fn size(&self) -> usize {
+    pub fn get_size(&self) -> usize {
         (match self.get_types() & 0b1100 {
             0b0000 => 0,
             0b0100 => 1,
             0b1000  |
             0b1100 => 2,
-            _ => panic!("unreachable"),
+            _ => unreachable!(),
         }) + 
         match self.get_types() & 0b0011 {
             0b0000 => 0,
             0b0001 => 1,
             0b0010  |
             0b0011 => 2,
-            _ => panic!("unreachable"),
+            _ => unreachable!(),
         }
     }
 }
-impl<'a> Into<(Option<Word>, Option<Word>)> for Args {
+impl Into<(Option<Word>, Option<Word>)> for _Args {
     fn into(self) -> (Option<Word>, Option<Word>) {
         (
             Value::try_from(self.0).ok().and_then(|a| Some(a.into())),
             Value::try_from(self.1).ok().and_then(|a| Some(a.into())),
         )
+    }
+}
+impl TryInto<Args0> for _Args {
+    type Error = RuntimeError;
+    fn try_into(self) -> Result<Args0, Self::Error> {
+        match self.into() {
+            Args::Args0(args0) => Ok(args0),
+            Args::Args1(_) => todo!(),
+            Args::Args2(_) => todo!(),
+        }
+    }
+}
+impl TryInto<Args1> for _Args {
+    type Error = RuntimeError;
+    fn try_into(self) -> Result<Args1, Self::Error> {
+        match self.into() {
+            Args::Args0(_) => todo!(),
+            Args::Args1(args1) => Ok(args1),
+            Args::Args2(_) => todo!(),
+        }
+    }
+}
+impl TryInto<Args2> for _Args {
+    type Error = RuntimeError;
+    fn try_into(self) -> Result<Args2, Self::Error> {
+        match self.into() {
+            Args::Args1(_) => todo!(),
+            Args::Args0(_) => todo!(),
+            Args::Args2(args2) => Ok(args2),
+        }
     }
 }
 
@@ -141,32 +171,6 @@ impl Instruction {
             Self::SUB  |
             Self::XOR => 1,
             Self::MOV => 2,
-        }
-    }
-
-    pub fn get_func(self) -> fn(&mut Cpu, Args) {
-        match self {
-            Self::ADC => Cpu::ADC,
-            Self::ADD => Cpu::ADD,
-            Self::AND => Cpu::AND,
-            Self::DEC => Cpu::DEC,
-            Self::DIV => Cpu::DIV,
-            Self::HLT => Cpu::HLT,
-            Self::INC => Cpu::INC,
-            Self::JMP => Cpu::JMP,
-            Self::MOV => Cpu::MOV,
-            Self::MUL => Cpu::MUL,
-            Self::NOP => Cpu::NOP,
-            Self::NOT => Cpu::NOT,
-            Self::OR => Cpu::OR,
-            Self::POP => Cpu::POP,
-            Self::PUSH => Cpu::PUSH,
-            Self::RCR => Cpu::RCR,
-            Self::RCL => Cpu::RCL,
-            Self::ROR => Cpu::ROR,
-            Self::ROL => Cpu::ROL,
-            Self::SUB => Cpu::SUB,
-            Self::XOR => Cpu::XOR,
         }
     }
 }
@@ -265,25 +269,25 @@ pub struct InstructionCall {
     /// The instruction to call
     pub instruction: Instruction,
     /// The operands to call it with
-    pub args: Args,
+    pub args: _Args,
 }
 impl InstructionCall {
     /// Tries to create a new call, will return [Err] for the same reasons as [Args::try_new]
     pub fn try_new(instruction: Instruction, arg1: Arg, arg2: Arg) -> Result<Self, ()> {
         Ok(Self {
             instruction,
-            args: Args::try_new(arg1, arg2)?,
+            args: _Args::try_new(arg1, arg2)?,
         })
     }
 
     /// Gets the byte string for the full call
     pub fn as_bytes(&self) -> Vec<u8> {
-        let (arg1, arg2) = &self.args.clone().into();
+        let (arg1, arg2) = self.args.into();
         let mut bytes = vec![self.instruction.clone().get_opcode(), self.args.get_types()];
         match self.args.num() {
             0 => (),
             1 => {
-                if let Arg::Reg(reg) = self.args.0.clone() {
+                if let Arg::Reg(reg) = self.args.0 {
                     bytes.push(reg);
                 } else {
                     bytes.push(arg1.unwrap().low());
@@ -291,42 +295,65 @@ impl InstructionCall {
                 }
             },
             2 => {
-                if let Arg::Reg(reg) = self.args.0.clone() {
+                if let Arg::Reg(reg) = self.args.0 {
                     bytes.push(reg);
                 } else {
                     bytes.push(arg1.unwrap().low());
                     bytes.push(arg1.unwrap().high());
                 }
-                if let Arg::Reg(reg) = self.args.1.clone() {
+                if let Arg::Reg(reg) = self.args.1 {
                     bytes.push(reg);
                 } else {
                     bytes.push(arg2.unwrap().low());
                     bytes.push(arg2.unwrap().high());
                 }
             },
-            _ => panic!("unreachable"),
+            _ => unreachable!(),
         }
 
         bytes
     }
 
     /// Gets the number of bytes the call takes
-    pub fn size(&self) -> usize {
-        2 + self.args.size()
+    pub fn get_size(&self) -> usize {
+        2 + self.args.get_size()
     }
 
     /// Runs the instruction on the CPU
-    pub fn run(self, cpu: &mut Cpu) {
-        self.instruction.get_func()(cpu, self.args)
+    pub fn run(self, cpu: &mut Cpu) -> Result<(), RuntimeError> {
+        match self.instruction {
+            Instruction::ADC =>  Cpu::ADC(cpu, self.args.try_into()?),
+            Instruction::ADD =>  Cpu::ADD(cpu, self.args.try_into()?),
+            Instruction::AND =>  Cpu::AND(cpu, self.args.try_into()?),
+            Instruction::DEC =>  Cpu::DEC(cpu, self.args.try_into()?),
+            Instruction::DIV =>  Cpu::DIV(cpu, self.args.try_into()?),
+            Instruction::HLT =>  Cpu::HLT(cpu, self.args.try_into()?),
+            Instruction::INC =>  Cpu::INC(cpu, self.args.try_into()?),
+            Instruction::JMP =>  Cpu::JMP(cpu, self.args.try_into()?),
+            Instruction::MOV =>  Cpu::MOV(cpu, self.args.try_into()?),
+            Instruction::MUL =>  Cpu::MUL(cpu, self.args.try_into()?),
+            Instruction::NOP =>  Cpu::NOP(cpu, self.args.try_into()?),
+            Instruction::NOT =>  Cpu::NOT(cpu, self.args.try_into()?),
+            Instruction::OR =>   Cpu::OR(cpu, self.args.try_into()?),
+            Instruction::POP =>  Cpu::POP(cpu, self.args.try_into()?),
+            Instruction::PUSH => Cpu::PUSH(cpu, self.args.try_into()?),
+            Instruction::RCR =>  Cpu::RCR(cpu, self.args.try_into()?),
+            Instruction::RCL =>  Cpu::RCL(cpu, self.args.try_into()?),
+            Instruction::ROR =>  Cpu::ROR(cpu, self.args.try_into()?),
+            Instruction::ROL =>  Cpu::ROL(cpu, self.args.try_into()?),
+            Instruction::SUB =>  Cpu::SUB(cpu, self.args.try_into()?),
+            Instruction::XOR =>  Cpu::XOR(cpu, self.args.try_into()?),
+        };
+        Ok(())
     }
 }
 impl Display for InstructionCall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.args.num() {
             0 => write!(f, "{}()", self.instruction),
-            1 => write!(f, "{}({})", self.instruction, Value::try_from(self.args.0.clone()).unwrap()),
-            2 => write!(f, "{}({}, {})", self.instruction, Value::try_from(self.args.0.clone()).unwrap(), Value::try_from(self.args.1.clone()).unwrap()),
-            _ => panic!("unreachable"),
+            1 => write!(f, "{}({})", self.instruction, self.args.0),
+            2 => write!(f, "{}({}, {})", self.instruction, self.args.0, self.args.1),
+            _ => unreachable!(),
         }
     }
 }
