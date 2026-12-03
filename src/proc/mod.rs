@@ -129,15 +129,18 @@ impl TryInto<Args2> for _Args {
 /// Enumeration of the instruction set
 #[derive(Debug, PartialEq, Clone)]
 pub enum Instruction {
-    DEC =  0x00,
+    NOP =  0x00,
     HLT =  0x01,
     INC =  0x02,
-    NOP =  0x03,
-    POP =  0x04,
+    DEC =  0x04,
+    POP =  0x03,
     ADD =  0x0A,
     DIV =  0x0C,
     INT =  0x15,
     JMP =  0x14,
+    JEQ =  0x16,
+    JLT =  0x17,
+    JGT =  0x18,
     MUL =  0x0D,
     PUSH = 0x10,
     SUB =  0x11,
@@ -159,6 +162,9 @@ impl Instruction {
             Self::POP   |
             Self::INT   |
             Self::JMP   |
+            Self::JEQ   |
+            Self::JLT   |
+            Self::JGT   |
             Self::PUSH => 1,
             Self::DIV   |
             Self::MUL   |
@@ -178,6 +184,9 @@ impl Display for Instruction {
             Self::INC => "INC",
             Self::INT => "INT",
             Self::JMP => "JMP",
+            Self::JEQ => "JEQ",
+            Self::JLT => "JLT",
+            Self::JGT => "JGT",
             Self::MOV => "MOV",
             Self::MUL => "MUL",
             Self::NOP => "NOP",
@@ -193,14 +202,17 @@ impl TryFrom<u8> for Instruction {
 
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         match value {
-            0x00 => Ok(Self::DEC),
+            0x04 => Ok(Self::DEC),
             0x01 => Ok(Self::HLT),
             0x02 => Ok(Self::INC),
-            0x03 => Ok(Self::NOP),
-            0x04 => Ok(Self::POP),
+            0x00 => Ok(Self::NOP),
+            0x03 => Ok(Self::POP),
             0x0A => Ok(Self::ADD),
             0x0C => Ok(Self::DIV),
             0x14 => Ok(Self::JMP),
+            0x16 => Ok(Self::JEQ),
+            0x17 => Ok(Self::JLT),
+            0x18 => Ok(Self::JGT),
             0x0D => Ok(Self::MUL),
             0x10 => Ok(Self::PUSH),
             0x11 => Ok(Self::SUB),
@@ -224,6 +236,9 @@ impl TryFrom<String> for Instruction {
             "DIV" => Ok(Self::DIV),
             "INT" => Ok(Self::INT),
             "JMP" => Ok(Self::JMP),
+            "JEQ" => Ok(Self::JEQ),
+            "JLT" => Ok(Self::JLT),
+            "JGT" => Ok(Self::JGT),
             "MUL" => Ok(Self::MUL),
             "PUSH" => Ok(Self::PUSH),
             "SUB" => Ok(Self::SUB),
@@ -309,6 +324,9 @@ impl InstructionCall {
             Instruction::INC =>  Cpu::INC(cpu, self.args.try_into()?),
             Instruction::INT =>  Cpu::INT(cpu, self.args.try_into()?),
             Instruction::JMP =>  Cpu::JMP(cpu, self.args.try_into()?),
+            Instruction::JEQ =>  Cpu::JEQ(cpu, self.args.try_into()?),
+            Instruction::JLT =>  Cpu::JLT(cpu, self.args.try_into()?),
+            Instruction::JGT =>  Cpu::JGT(cpu, self.args.try_into()?),
             Instruction::MOV =>  Cpu::MOV(cpu, self.args.try_into()?),
             Instruction::MUL =>  Cpu::MUL(cpu, self.args.try_into()?),
             Instruction::NOP =>  Cpu::NOP(cpu, self.args.try_into()?),

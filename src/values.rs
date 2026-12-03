@@ -1,6 +1,6 @@
 use std::fmt::{Display, UpperHex};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Ord)]
 pub struct Word(u8, u8);
 impl Word {
     pub fn new(low: u8, high: u8) -> Self {
@@ -22,40 +22,96 @@ impl From<u16> for Word {
         )
     }
 }
-impl std::ops::Add for Word{
+
+impl PartialOrd for Word {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        u16::from(*self).partial_cmp(&u16::from(*other))
+    }
+}
+impl PartialOrd<u16> for Word {
+    fn partial_cmp(&self, other: &u16) -> Option<std::cmp::Ordering> {
+        u16::from(*self).partial_cmp(other)
+    }
+}
+
+impl std::ops::Add for Word {
     type Output = Self;
     fn add(self, rhs: Self) -> Self::Output { (u16::from(self) + u16::from(rhs)).into() }
 }
-impl std::ops::Add<u16> for Word{
+impl std::ops::Add<u16> for Word {
     type Output = Self;
     fn add(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
 }
 
-impl std::ops::Sub for Word{
+impl std::ops::Sub for Word {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self::Output { (u16::from(self) - u16::from(rhs)).into() }
 }
-impl std::ops::Sub<u16> for Word{
+impl std::ops::Sub<u16> for Word {
     type Output = Self;
     fn sub(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
 }
 
-impl std::ops::Mul for Word{
+impl std::ops::Mul for Word {
     type Output = Self;
     fn mul(self, rhs: Self) -> Self::Output { (u16::from(self) * u16::from(rhs)).into() }
 }
-impl std::ops::Mul<u16> for Word{
+impl std::ops::Mul<u16> for Word {
     type Output = Self;
     fn mul(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
 }
 
-impl std::ops::Div for Word{
+impl std::ops::Div for Word {
     type Output = Self;
     fn div(self, rhs: Self) -> Self::Output { (u16::from(self) / u16::from(rhs)).into() }
 }
-impl std::ops::Div<u16> for Word{
+impl std::ops::Div<u16> for Word {
     type Output = Self;
     fn div(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+}
+
+impl std::ops::BitOr for Word {
+    type Output = Word;
+
+    fn bitor(self, rhs: Self) -> Self::Output {
+        Self::from(u16::from(self) | u16::from(rhs))
+    }
+}
+impl std::ops::BitOr<u16> for Word {
+    type Output = Word;
+
+    fn bitor(self, rhs: u16) -> Self::Output {
+        Self::from(u16::from(self) | rhs)
+    }
+}
+
+impl std::ops::BitAnd for Word {
+    type Output = Word;
+
+    fn bitand(self, rhs: Self) -> Self::Output {
+        Self::from(u16::from(self) & u16::from(rhs))
+    }
+}
+impl std::ops::BitAnd<u16> for Word {
+    type Output = Word;
+
+    fn bitand(self, rhs: u16) -> Self::Output {
+        Self::from(u16::from(self) & rhs)
+    }
+}
+
+impl std::ops::Not for Word {
+    type Output = Word;
+
+    fn not(self) -> Self::Output {
+        (!u16::from(self)).into()
+    }
+}
+
+impl PartialEq<u16> for Word {
+    fn eq(&self, other: &u16) -> bool {
+        u16::from(*self) == *other
+    }
 }
 
 impl From<Word> for u16 {

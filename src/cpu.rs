@@ -1,6 +1,7 @@
 use std::fmt::Display;
 
 use crate::internal_prelude::*;
+use crate::memory::Flags;
 use crate::{memory::{Ram, Register}, proc::{Instruction, InstructionCall}};
 
 pub(crate) mod registers {
@@ -20,19 +21,19 @@ pub struct Cpu {
     pub ram: Ram,
 
     /// Accumulator register (result of ALU)
-    pub ax: Register,
+    ax: Register,
     /// General purpose register X
-    pub bx: Register,
+    bx: Register,
     /// General purpose register Y
-    pub cx: Register,
+    cx: Register,
     /// General purpose register Z
-    pub dx: Register,
+    dx: Register,
     /// Stack pointer register
-    pub sp: Register,
+    sp: Register,
     /// Instruction pointer register
-    pub ip: Register,
+    ip: Register,
     /// Program state
-    pub flags: Register,
+    flags: Register,
 }
 #[allow(non_snake_case)]
 #[allow(unused)]
@@ -70,6 +71,10 @@ impl Cpu {
         }
     }
 
+    pub fn get_flag(&self, flag: Flags) -> bool { self.flags.get() & flag != 0 }
+    pub fn set_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) | flag)) }
+    pub fn unset_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) & !flag)) }
+
     pub fn ADD(&mut self, Args2(a,b): Args2) {
         let a = match a {
             Value::Reg(index) => index,
@@ -84,7 +89,22 @@ impl Cpu {
 
         self.set_reg(a, a_val + b).into()
     }
-    // pub fn CMP(&mut self, args: Args) {todo!()}
+    pub fn CMP(&mut self, Args2(a, b): Args2) {
+        let a = match a {
+            Value::Reg(reg)  => self.get_reg(reg),
+            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::Imm(imm) => imm,
+        };
+        let b = match b {
+            Value::Reg(reg)  => self.get_reg(reg),
+            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::Imm(imm) => imm,
+        };
+
+        if a == b { self.set_flag(Flags::EQ); }
+        else if a > b { self.set_flag(Flags::GT); }
+        else if a < b { self.set_flag(Flags::LT); }
+    }
     pub fn DEC(&mut self, Args1(a): Args1) {
         let a = match a {
             Value::Reg(index) => index,
@@ -117,12 +137,42 @@ impl Cpu {
     }
     pub fn INT(&mut self, Args1(a): Args1) {
         let a = match a {
-            Value::Imm(word) => word,
+            Value::Imm(value) => value,
             _ => panic!("Type error"),
         };
         todo!()
     }
     pub fn JMP(&mut self, Args1(a): Args1) {
+        let ip = match a {
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
+        };
+        self.set_reg(IP, ip + 0xC000);
+    }
+    pub fn JEQ(&mut self, Args1(a): Args1) {
+        if !self.get_flag(Flags::EQ) { return }
+
+        let ip = match a {
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
+        };
+        self.set_reg(IP, ip + 0xC000);
+    }
+    pub fn JGT(&mut self, Args1(a): Args1) {
+        if !self.get_flag(Flags::GT) { return }
+
+        let ip = match a {
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
+        };
+        self.set_reg(IP, ip + 0xC000);
+    }
+    pub fn JLT(&mut self, Args1(a): Args1) {
+        if !self.get_flag(Flags::LT) { return }
+
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
@@ -171,15 +221,15 @@ impl Cpu {
         let val = self.ram.get_word(self.sp.into()).into();
         match a {
             Value::Reg(index)  => self.set_reg(index, val),
-            Value::Adr(word) => self.ram.store_word(word.into(), val),
+            Value::Adr(addr) => self.ram.store_word(addr.into(), val),
             _ => panic!("Type error"),
         }
     }
     pub fn PUSH(&mut self, Args1(a): Args1) {
         let a = match a {
             Value::Reg(index)  => self.get_reg(index),
-            Value::Adr(word) => self.ram.get_word(word.into()).into(),
-            Value::Imm(word) => word,
+            Value::Adr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::Imm(value) => value,
         };
         self.ram.store_word((self.get_reg(SP) + 0x8000).into(), a);
         self.sp += 2;
@@ -229,7 +279,7 @@ impl Cpu {
             args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
         
-        // #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xC000);
+        #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xC000);
 
         Ok(call)
     }

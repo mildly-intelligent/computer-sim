@@ -323,55 +323,43 @@ impl core::ops::AddAssign<u16> for Register {
     }
 }
 
-/// Flags for the flag register taken from https://en.wikibooks.org/wiki/X86_Assembly/X86_Architecture#Memory
+/// Flags that the CPU can set and read
 pub enum Flags {
-    /// Carry flag
-    CF,
-    // 1
-    /// Parity flag
-    PF,
-    // 0
-    /// Adjust flag
-    AF,
-    // 0
-    /// Zero flag
-    ZF,
-    /// Sign flag
-    SF,
-    /// Trap flag
-    TF,
-    /// Interrupt flag
-    IF,
-    /// Direction flag
-    DF,
-    /// Overflow flag
-    OF,
-    // 00
-    /// Nested Task flag
-    NT,
-    // 0
+    /// Set when CMP has a == b
+    EQ,
+    /// Set when CMP has a > b
+    GT,
+    /// Set when CMP has a < b
+    LT,
 }
-impl From<Flags> for u16 {
+impl From<Flags> for Word {
     fn from(value: Flags) -> Self {
-        match value {
-            Flags::CF =>    0b00000000_00000001, 
-            Flags::PF =>    0b00000000_00000100,
-            Flags::AF =>    0b00000000_00010000,
-            Flags::ZF =>    0b00000000_01000000,
-            Flags::SF =>    0b00000000_10000000,
-            Flags::TF =>    0b00000001_00000000,
-            Flags::IF =>    0b00000010_00000000,
-            Flags::DF =>    0b00000100_00000000,
-            Flags::OF =>    0b00001000_00000000,
-            Flags::NT =>    0b01000000_00000000,
-        }
+        Word::from(match value {
+            Flags::EQ => 0b0000_0000_0000_0001,
+            Flags::GT => 0b0000_0000_0000_0010,
+            Flags::LT => 0b0000_0000_0000_0100,
+        })
     }
 }
-impl core::ops::BitOr<Flags> for Register {
-    type Output = Register;
+impl std::ops::Not for Flags {
+    type Output = Word;
+
+    fn not(self) -> Self::Output {
+        (!Word::from(self)).into()
+    }
+}
+impl core::ops::BitOr<Flags> for Word {
+    type Output = Word;
 
     fn bitor(self, rhs: Flags) -> Self::Output {
-        (u16::from(self) | u16::from(rhs)).into()
+        self | Word::from(rhs)
+    }
+}
+impl core::ops::BitAnd<Flags> for Word {
+    type Output = Word;
+
+    fn bitand(self, rhs: Flags) -> Self::Output {
+        self & Word::from(rhs)
     }
 }
 // #endregion
