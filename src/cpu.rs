@@ -1,7 +1,18 @@
 use std::fmt::Display;
 
 use crate::internal_prelude::*;
-use crate::{memory::{Flags, Ram, Register}, proc::{Instruction, InstructionCall}};
+use crate::{memory::{Ram, Register}, proc::{Instruction, InstructionCall}};
+
+pub(crate) mod registers {
+    pub const AX: u8 = 0;
+    pub const BX: u8 = 1;
+    pub const CX: u8 = 2;
+    pub const DX: u8 = 3;
+    pub const SP: u8 = 4;
+    pub const IP: u8 = 5;
+    pub const FLAGS: u8 = 6;
+}
+use registers::*;
 
 /// CPU state container
 pub struct Cpu {
@@ -33,73 +44,76 @@ impl Cpu {
     /// let cpu = Cpu::default();
     /// assert_eq!(*cpu.get_reg(2), cpu.cx);
     /// ```
-    pub fn get_reg(&self, index: u8) -> Box<Register> {
+    pub fn get_reg(&self, index: u8) -> Word {
         match index {
-            0 => Box::new(self.ax),
-            1 => Box::new(self.bx),
-            2 => Box::new(self.cx),
-            3 => Box::new(self.dx),
-            4 => Box::new(self.sp),
-            5 => Box::new(self.ip),
-            6 => Box::new(self.flags),
+            AX => self.ax.get(),
+            BX => self.bx.get(),
+            CX => self.cx.get(),
+            DX => self.dx.get(),
+            SP => self.sp.get(),
+            IP => self.ip.get(),
+            FLAGS => self.flags.get(),
+            _ => panic!(),
+        }
+    }
+
+    pub fn set_reg(&mut self, index: u8, word: Word) {
+        match index {
+            AX => self.ax.set(word),
+            BX => self.bx.set(word),
+            CX => self.cx.set(word),
+            DX => self.dx.set(word),
+            SP => self.sp.set(word),
+            IP => self.ip.set(word),
+            FLAGS => self.flags.set(word),
             _ => panic!(),
         }
     }
 
     pub fn ADD(&mut self, Args2(a,b): Args2) {
-        let mut a = match a {
-            Value::Reg(index) => self.get_reg(index),
+        let a = match a {
+            Value::Reg(index) => index,
             _ => panic!("Type error"),
         };
+        let a_val = self.get_reg(a);
         let b = match b {
-            Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr.into()),
-            Value::Imm(imm) => imm.into(),
-        } as u32;
-        let r = u16::from(*a) as u32;
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::Imm(imm) => imm,
+        };
 
-        a.set((if b+r > u16::MAX.into() {
-            self.flags = self.flags | Flags::OF;
-            (b + r) % u16::MAX as u32
-        } else {
-            b + r
-        } as u16).into())
+        self.set_reg(a, a_val + b).into()
     }
     // pub fn CMP(&mut self, args: Args) {todo!()}
     pub fn DEC(&mut self, Args1(a): Args1) {
-        let mut a = match a {
-            Value::Reg(index) => self.get_reg(index),
+        let a = match a {
+            Value::Reg(index) => index,
             _ => panic!("Type error"),
         };
-        a.set(a.get() - 1);
+        self.set_reg(a, self.get_reg(a) - 1);
     }
     pub fn DIV(&mut self, Args2(a,b): Args2) {
-        let mut a = match a {
-            Value::Reg(index) => self.get_reg(index),
+        let a = match a {
+            Value::Reg(index) => index,
             _ => panic!("Type error"),
         };
+        let a_val = self.get_reg(a);
         let b = match b {
-            Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr.into()),
-            Value::Imm(imm) => imm.into(),
-        } as u32;
-        let r = u16::from(*a) as u32;
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::Imm(imm) => imm,
+        };
 
-        a.set((if b/r > u16::MAX.into() {
-            self.flags = self.flags | Flags::OF;
-            (b / r) % u16::MAX as u32
-        } else {
-            b / r
-        } as u16).into())
+        self.set_reg(a, a_val + b).into()
     }
     pub fn HLT(&mut self, args: Args0) {
     }
     pub fn INC(&mut self, Args1(a): Args1) {
-        let mut a = match a {
-            Value::Reg(index) => self.get_reg(index),
+        let a = match a {
+            Value::Reg(index) => index,
             _ => panic!("Type error"),
         };
-        a.set(a.get() + 1);
+        self.set_reg(a, self.get_reg(a) + 1);
     }
     pub fn INT(&mut self, Args1(a): Args1) {
         let a = match a {
@@ -110,25 +124,25 @@ impl Cpu {
     }
     pub fn JMP(&mut self, Args1(a): Args1) {
         let ip = match a {
-            Value::Reg(reg) => (*self.get_reg(reg)).clone().get(),
+            Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
             _ => panic!("Type error"),
         };
-        self.ip.set(ip);
+        self.set_reg(IP, ip + 0xC000);
     }
     // TODO: JUMPS
     pub fn MOV(&mut self, Args2(a, b): Args2) {
         match a {
             Value::Reg(regA) => {
                 match b {
-                    Value::Reg(regB) => self.get_reg(regA).set(self.get_reg(regB).get()),
-                    Value::Imm(imm) => self.get_reg(regA).set(imm.into()),
+                    Value::Reg(regB) => self.set_reg(regA, self.get_reg(regB)),
+                    Value::Imm(imm) => self.set_reg(regA, imm.into()),
                     _ => panic!("Type error"),
                 }
             },
             Value::Adr(adr) => {
                 match b {
-                    Value::Reg(regB) => self.ram.store_word(adr.into(), (self.get_reg(regB).get()).into()),
+                    Value::Reg(regB) => self.ram.store_word(adr.into(), self.get_reg(regB).into()),
                     Value::Imm(imm) => self.ram.store_word(adr.into(), imm.into()),
                     _ => panic!("Type error"),
                 }
@@ -137,23 +151,18 @@ impl Cpu {
         }
     }
     pub fn MUL(&mut self, Args2(a,b): Args2) {
-        let mut a = match a {
-            Value::Reg(index) => self.get_reg(index),
+        let a = match a {
+            Value::Reg(index) => index,
             _ => panic!("Type error"),
         };
+        let a_val = self.get_reg(a);
         let b = match b {
-            Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr.into()),
-            Value::Imm(imm) => imm.into(),
-        } as u32;
-        let r = u16::from(*a) as u32;
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::Imm(imm) => imm,
+        };
 
-        a.set((if b*r > u16::MAX.into() {
-            self.flags = self.flags | Flags::OF;
-            (b * r) % u16::MAX as u32
-        } else {
-            b * r
-        } as u16).into())
+        self.set_reg(a, a_val + b);
     }
     // pub fn NEG(&mut self) {todo!()}
     pub fn NOP(&mut self, args: Args0) {
@@ -161,38 +170,33 @@ impl Cpu {
     pub fn POP(&mut self, Args1(a): Args1) {
         let val = self.ram.get_word(self.sp.into()).into();
         match a {
-            Value::Reg(index)  => self.get_reg(index).set(val),
+            Value::Reg(index)  => self.set_reg(index, val),
             Value::Adr(word) => self.ram.store_word(word.into(), val),
             _ => panic!("Type error"),
         }
     }
     pub fn PUSH(&mut self, Args1(a): Args1) {
         let a = match a {
-            Value::Reg(index)  => self.get_reg(index).get(),
+            Value::Reg(index)  => self.get_reg(index),
             Value::Adr(word) => self.ram.get_word(word.into()).into(),
-            Value::Imm(word) => word.into(),
+            Value::Imm(word) => word,
         };
-        self.ram.store_word((self.sp.get() + 0x8000).into(), a);
+        self.ram.store_word((self.get_reg(SP) + 0x8000).into(), a);
         self.sp += 2;
     }
     pub fn SUB(&mut self, Args2(a,b): Args2) {
-        let mut a = match a {
-            Value::Reg(index) => self.get_reg(index),
+        let a = match a {
+            Value::Reg(index) => index,
             _ => panic!("Type error"),
         };
+        let a_val = self.get_reg(a);
         let b = match b {
-            Value::Reg(reg) => u16::from(*self.get_reg(reg)),
-            Value::Adr(adr) => self.ram.get_word(adr.into()),
-            Value::Imm(imm) => imm.into(),
-        } as u32;
-        let r = u16::from(*a) as u32;
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::Imm(imm) => imm
+        };
 
-        a.set((if b-r > u16::MAX.into() {
-            self.flags = self.flags | Flags::OF;
-            (b - r) % u16::MAX as u32
-        } else {
-            b - r
-        } as u16).into())
+        self.set_reg(a, a_val + b);
     }
 
     /// Reads a single byte from the program ROM and advances the ip
