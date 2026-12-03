@@ -1,6 +1,6 @@
 use crate::internal_prelude::*;
 
-use std::{fmt::{Display, UpperHex}};
+use std::fmt::{self, Display, UpperHex};
 
 /// Number of bytes in ram.
 /// Large enough to be accessed with a 16-bit address
@@ -118,11 +118,15 @@ impl Display for Ram {
 }
 impl UpperHex for Ram {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let main = self.get_main_mem();
-        let stack = self.get_stack_mem();
-        let prog = self.get_program_mem();
+        write!(f, "===START RAM===\n")?;
+        fmt::UpperHex::fmt(&self.get_main_mem(), f)?;
+        write!(f, "\n\n")?;
+        fmt::UpperHex::fmt(&self.get_stack_mem(), f)?;
+        write!(f, "\n\n")?;
+        fmt::UpperHex::fmt(&self.get_program_mem(), f)?;
+        write!(f, "\n===END RAM===")?;
 
-        writeln!(f, "===START RAM===\n{main:X}\n\n{stack:X}\n\n{prog:X}\n===END RAM===")
+        Ok(())
     }
 }
 
@@ -159,27 +163,23 @@ impl<const N: usize> Chunk<N> {
         let data = self.data.to_vec();
         data[start..(data.len()-end)].to_vec()
     }
-
-    fn format(&self, formatter: fn(&u8) -> String) -> String {
-        self.trimmed().iter().map(formatter).collect()
-    }
 }
 impl<const N: usize> Display for Chunk<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let data = self.format(|byte: &u8| char::from_u32(
+        let data: String = self.trimmed().iter().map(|byte: &u8| char::from_u32(
             if *byte < b' ' { *byte as u32 + 0x2400 }
             else { *byte as u32 }
-        ).unwrap().to_string());
+        ).unwrap().to_string()).collect();
 
         let data = if data.len() != 0 { data + "\n" } else { data };
         let (start_cut, end_cut) = self.nulls();
 
-        let start = if start_cut > 0 {
+        let start = if start_cut > 0 && end_cut!=start_cut {
             format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
         } else {
             format!("==START {}==\n", self.name.to_uppercase())
         };
-        let end = if end_cut > 0 {
+        let end = if end_cut > 0 && end_cut!=start_cut {
             format!("==END {}== ...{end_cut} null bytes hidden", self.name.to_uppercase())
         } else {
             format!("==END {}==", self.name.to_uppercase())
@@ -190,17 +190,36 @@ impl<const N: usize> Display for Chunk<N> {
 }
 impl<const N: usize> UpperHex for Chunk<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let data = self.format(|byte| format!("0x{byte:02X} "));
+        let digits = f.width().unwrap_or(2);
+        let data = self.trimmed();
+        let data = match digits {
+            2 => {
+                let mut out = String::new();
+                for byte in data {
+                    out.push_str(&*(if f.alternate() { format!("0x{byte:02X} ") } else { format!("{byte:02X} ") }));
+                }
+                out
+            }
+            4 => {
+                let mut out = String::new();
+                for byte in data.chunks(2) {
+                    let byte = ((byte[0] as u16) << 8) + byte[1] as u16;
+                    out.push_str(&*(if f.alternate() { format!("0x{byte:04X} ") } else { format!("{byte:04X} ") }));
+                }
+                out
+            }
+            _ => panic!(),
+        };
 
         let data = if data.len() != 0 { data + "\n" } else { data };
         let (start_cut, end_cut) = self.nulls();
 
-        let start = if start_cut > 0 {
+        let start = if start_cut > 0 && end_cut!=start_cut {
             format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
         } else {
             format!("==START {}==\n", self.name.to_uppercase())
         };
-        let end = if end_cut > 0 {
+        let end = if end_cut > 0 && end_cut!=start_cut {
             format!("==END {}== ...{end_cut} null bytes hidden", self.name.to_uppercase())
         } else {
             format!("==END {}==", self.name.to_uppercase())
