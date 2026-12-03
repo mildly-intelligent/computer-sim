@@ -237,7 +237,7 @@ impl Cpu {
     /// Runs the cpu!!
     pub fn run(&mut self) -> Result<(), RuntimeError> {
         loop {
-            println!("{self}");
+            // #[cfg(debug_assertions)] println!("{self}");
             self.read_instruction()?.run(self)?
         }
     }

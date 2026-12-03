@@ -72,6 +72,9 @@ impl Ram {
             self.store(i as u16 + addr, *byte);
         }
     }
+    pub fn store_string(&mut self, addr: u16, string: impl ToString) {
+        self.store_bytes(addr, string.to_string().chars().map(|a| a as u8).collect())
+    }
 
     fn store_program_raw(&mut self, prog: Vec<u8>) {
         self.store_bytes(0xC000, prog);
@@ -110,19 +113,25 @@ impl Default for Ram {
 impl Display for Ram {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let main = self.get_main_mem();
+        let pad_main = if main.is_empty() { "" } else { "\n\n" };
         let stack = self.get_stack_mem();
+        let pad_stack = if stack.is_empty() { "" } else { "\n\n" };
         let prog = self.get_program_mem();
 
-        writeln!(f, "==START RAM===\n{main}\n\n{stack}\n\n{prog}\n==END RAM==")
+        writeln!(f, "==START RAM===\n{main}{pad_main}{stack}{pad_stack}{prog}\n==END RAM==")
     }
 }
 impl UpperHex for Ram {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "===START RAM===\n")?;
-        fmt::UpperHex::fmt(&self.get_main_mem(), f)?;
-        write!(f, "\n\n")?;
-        fmt::UpperHex::fmt(&self.get_stack_mem(), f)?;
-        write!(f, "\n\n")?;
+        let main_mem = self.get_main_mem();
+        fmt::UpperHex::fmt(&main_mem, f)?;
+        if !main_mem.is_empty() { write!(f, "\n\n")? }
+
+        let stack_mem = self.get_stack_mem();
+        fmt::UpperHex::fmt(&stack_mem, f)?;
+        if !stack_mem.is_empty() { write!(f, "\n\n")? }
+        
         fmt::UpperHex::fmt(&self.get_program_mem(), f)?;
         write!(f, "\n===END RAM===")?;
 
@@ -157,6 +166,8 @@ impl<const N: usize> Chunk<N> {
         (start, end)
     }
 
+    pub fn is_empty(&self) -> bool { self.nulls() == (0, N) }
+
     fn trimmed(&self) -> Vec<u8> {
         let (start, end) = self.nulls();
 
@@ -166,6 +177,8 @@ impl<const N: usize> Chunk<N> {
 }
 impl<const N: usize> Display for Chunk<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.is_empty() { return Ok(()) }
+
         let data: String = self.trimmed().iter().map(|byte: &u8| char::from_u32(
             if *byte < b' ' { *byte as u32 + 0x2400 }
             else { *byte as u32 }
@@ -174,12 +187,12 @@ impl<const N: usize> Display for Chunk<N> {
         let data = if data.len() != 0 { data + "\n" } else { data };
         let (start_cut, end_cut) = self.nulls();
 
-        let start = if start_cut > 0 && end_cut!=start_cut {
+        let start = if start_cut > 0 {
             format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
         } else {
             format!("==START {}==\n", self.name.to_uppercase())
         };
-        let end = if end_cut > 0 && end_cut!=start_cut {
+        let end = if end_cut > 0 {
             format!("==END {}== ...{end_cut} null bytes hidden", self.name.to_uppercase())
         } else {
             format!("==END {}==", self.name.to_uppercase())
@@ -190,6 +203,8 @@ impl<const N: usize> Display for Chunk<N> {
 }
 impl<const N: usize> UpperHex for Chunk<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.is_empty() { return Ok(()) }
+
         let digits = f.width().unwrap_or(2);
         let data = self.trimmed();
         let data = match digits {
@@ -201,10 +216,15 @@ impl<const N: usize> UpperHex for Chunk<N> {
                 out
             }
             4 => {
+                let (data, extra) = data.as_chunks::<2>();
                 let mut out = String::new();
-                for byte in data.chunks(2) {
+                for byte in data {
                     let byte = ((byte[0] as u16) << 8) + byte[1] as u16;
                     out.push_str(&*(if f.alternate() { format!("0x{byte:04X} ") } else { format!("{byte:04X} ") }));
+                }
+                if !extra.is_empty() {
+                    let byte = extra[0];
+                    out.push_str(&*(if f.alternate() { format!("0x{byte:02X}__ ") } else { format!("{byte:02X} ") }));
                 }
                 out
             }
