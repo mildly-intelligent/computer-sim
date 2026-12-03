@@ -49,7 +49,7 @@ impl std::ops::Sub for Word {
 }
 impl std::ops::Sub<u16> for Word {
     type Output = Self;
-    fn sub(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+    fn sub(self, rhs: u16) -> Self::Output { (self - Word::from(rhs)).into() }
 }
 
 impl std::ops::Mul for Word {
@@ -58,7 +58,7 @@ impl std::ops::Mul for Word {
 }
 impl std::ops::Mul<u16> for Word {
     type Output = Self;
-    fn mul(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+    fn mul(self, rhs: u16) -> Self::Output { (self * Word::from(rhs)).into() }
 }
 
 impl std::ops::Div for Word {
@@ -67,7 +67,16 @@ impl std::ops::Div for Word {
 }
 impl std::ops::Div<u16> for Word {
     type Output = Self;
-    fn div(self, rhs: u16) -> Self::Output { (self + Word::from(rhs)).into() }
+    fn div(self, rhs: u16) -> Self::Output { (self / Word::from(rhs)).into() }
+}
+
+impl std::ops::Rem for Word {
+    type Output = Self;
+    fn rem(self, rhs: Self) -> Self::Output { (u16::from(self) % u16::from(rhs)).into() }
+}
+impl std::ops::Rem<u16> for Word {
+    type Output = Self;
+    fn rem(self, rhs: u16) -> Self::Output { (self % Word::from(rhs)).into() }
 }
 
 impl std::ops::BitOr for Word {

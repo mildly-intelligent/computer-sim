@@ -139,12 +139,14 @@ pub enum Instruction {
     INT =  0x15,
     JMP =  0x14,
     JEQ =  0x16,
-    JLT =  0x17,
-    JGT =  0x18,
+    JL =  0x17,
+    JG =  0x18,
+    JO =  0x1A,
     MUL =  0x0D,
     PUSH = 0x10,
     SUB =  0x11,
     MOV =  0x13,
+    CMP =  0x19,
 }
 impl Instruction {
     /// Gets the opcode of the instruction
@@ -163,13 +165,15 @@ impl Instruction {
             Self::INT   |
             Self::JMP   |
             Self::JEQ   |
-            Self::JLT   |
-            Self::JGT   |
+            Self::JL   |
+            Self::JG   |
+            Self::JO   |
             Self::PUSH => 1,
             Self::DIV   |
             Self::MUL   |
             Self::ADD   |
             Self::SUB   |
+            Self::CMP   |
             Self::MOV  => 2,
         }
     }
@@ -185,14 +189,16 @@ impl Display for Instruction {
             Self::INT => "INT",
             Self::JMP => "JMP",
             Self::JEQ => "JEQ",
-            Self::JLT => "JLT",
-            Self::JGT => "JGT",
+            Self::JL => "JL",
+            Self::JG => "JG",
+            Self::JO => "JO",
             Self::MOV => "MOV",
             Self::MUL => "MUL",
             Self::NOP => "NOP",
             Self::POP => "POP",
             Self::PUSH => "PUSH",
             Self::SUB => "SUB",
+            Self::CMP => "CMP",
         };
         write!(f, "{}", instruction)
     }
@@ -211,13 +217,15 @@ impl TryFrom<u8> for Instruction {
             0x0C => Ok(Self::DIV),
             0x14 => Ok(Self::JMP),
             0x16 => Ok(Self::JEQ),
-            0x17 => Ok(Self::JLT),
-            0x18 => Ok(Self::JGT),
+            0x17 => Ok(Self::JL),
+            0x18 => Ok(Self::JG),
             0x0D => Ok(Self::MUL),
             0x10 => Ok(Self::PUSH),
             0x11 => Ok(Self::SUB),
             0x13 => Ok(Self::MOV),
             0x15 => Ok(Self::INT),
+            0x19 => Ok(Self::CMP),
+            0x1A => Ok(Self::JO),
             _ => Err(RuntimeError::UnknownOpCode(value))
         }
     }
@@ -237,12 +245,14 @@ impl TryFrom<String> for Instruction {
             "INT" => Ok(Self::INT),
             "JMP" => Ok(Self::JMP),
             "JEQ" => Ok(Self::JEQ),
-            "JLT" => Ok(Self::JLT),
-            "JGT" => Ok(Self::JGT),
+            "JL" => Ok(Self::JL),
+            "JG" => Ok(Self::JG),
+            "JO" => Ok(Self::JO),
             "MUL" => Ok(Self::MUL),
             "PUSH" => Ok(Self::PUSH),
             "SUB" => Ok(Self::SUB),
             "MOV" => Ok(Self::MOV),
+            "CMP" => Ok(Self::CMP),
             _ => Err(AssemblerError::UnknownInstruction(value.to_uppercase()))
         }
     }
@@ -317,24 +327,25 @@ impl InstructionCall {
     /// Runs the instruction on the CPU
     pub fn run(self, cpu: &mut Cpu) -> Result<(), RuntimeError> {
         match self.instruction {
-            Instruction::ADD =>  Cpu::ADD(cpu, self.args.try_into()?),
-            Instruction::DEC =>  Cpu::DEC(cpu, self.args.try_into()?),
-            Instruction::DIV =>  Cpu::DIV(cpu, self.args.try_into()?),
-            Instruction::HLT =>  Cpu::HLT(cpu, self.args.try_into()?),
-            Instruction::INC =>  Cpu::INC(cpu, self.args.try_into()?),
-            Instruction::INT =>  Cpu::INT(cpu, self.args.try_into()?),
-            Instruction::JMP =>  Cpu::JMP(cpu, self.args.try_into()?),
-            Instruction::JEQ =>  Cpu::JEQ(cpu, self.args.try_into()?),
-            Instruction::JLT =>  Cpu::JLT(cpu, self.args.try_into()?),
-            Instruction::JGT =>  Cpu::JGT(cpu, self.args.try_into()?),
-            Instruction::MOV =>  Cpu::MOV(cpu, self.args.try_into()?),
-            Instruction::MUL =>  Cpu::MUL(cpu, self.args.try_into()?),
-            Instruction::NOP =>  Cpu::NOP(cpu, self.args.try_into()?),
-            Instruction::POP =>  Cpu::POP(cpu, self.args.try_into()?),
-            Instruction::PUSH => Cpu::PUSH(cpu, self.args.try_into()?),
-            Instruction::SUB =>  Cpu::SUB(cpu, self.args.try_into()?),
-        };
-        Ok(())
+            Instruction::ADD =>  Cpu::ADD(cpu, self.args.try_into()?).result(),
+            Instruction::CMP =>  Cpu::CMP(cpu, self.args.try_into()?).result(),
+            Instruction::DEC =>  Cpu::DEC(cpu, self.args.try_into()?).result(),
+            Instruction::DIV =>  Cpu::DIV(cpu, self.args.try_into()?).result(),
+            Instruction::HLT =>  Cpu::HLT(cpu, self.args.try_into()?).result(),
+            Instruction::INC =>  Cpu::INC(cpu, self.args.try_into()?).result(),
+            Instruction::INT =>  Cpu::INT(cpu, self.args.try_into()?).result(),
+            Instruction::JMP =>  Cpu::JMP(cpu, self.args.try_into()?).result(),
+            Instruction::JEQ =>  Cpu::JEQ(cpu, self.args.try_into()?).result(),
+            Instruction::JL =>   Cpu::JL(cpu, self.args.try_into()?).result(),
+            Instruction::JG =>   Cpu::JG(cpu, self.args.try_into()?).result(),
+            Instruction::JO =>   Cpu::JO(cpu, self.args.try_into()?).result(),
+            Instruction::MOV =>  Cpu::MOV(cpu, self.args.try_into()?).result(),
+            Instruction::MUL =>  Cpu::MUL(cpu, self.args.try_into()?).result(),
+            Instruction::NOP =>  Cpu::NOP(cpu, self.args.try_into()?).result(),
+            Instruction::POP =>  Cpu::POP(cpu, self.args.try_into()?).result(),
+            Instruction::PUSH => Cpu::PUSH(cpu, self.args.try_into()?).result(),
+            Instruction::SUB =>  Cpu::SUB(cpu, self.args.try_into()?).result(),
+        }
     }
 }
 impl Display for InstructionCall {

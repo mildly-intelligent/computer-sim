@@ -7,13 +7,14 @@ _loop:
 
     MOV %cx %ax ; Store prev number
     ADD %ax %bx ; Add %bx to %ax
+    JO _overflow
     MOV %bx %cx ; Set %bx to %cx
-
 
     PUSH %ax ; Store number to ram
 
     INC %dx
     CMP %dx 15
-    JLT _loop ; loop
+    JL _loop ; loop
 
-HLT
+_overflow:
+    HLT

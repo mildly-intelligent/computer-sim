@@ -79,18 +79,27 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
 /// 
 /// Qualifies labels and replaces them with byte indices.
 /// Also strips [Line::Comment]s and [Line::Blank] lines.
-fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, AssemblerError> {
-    let mut bytes = Vec::new();
-
+fn assemble_pass2(lines: Vec<Line>) -> (HashMap<u8, u16>, Vec<Line>) {
     let mut labels = HashMap::new();
 
     let mut ip = 0;
+    for line in &lines {
+        match line {
+            Line::Call(call) => { ip += call.get_size() as u16; },
+            Line::Label(lbl) => { labels.insert(*lbl, ip); },
+            _ => (),
+        }
+    }
 
+    (labels, lines)
+}
+
+fn assemble_pass3((labels, lines): (HashMap<u8, u16>, Vec<Line>)) -> Result<Vec<u8>, AssemblerError> {
+    let mut bytes = Vec::new();
+    
     for line in lines {
         match line {
-            Line::Label(lbl) => { labels.insert(lbl, ip); },
             Line::Call(mut call) => {
-                ip += call.get_size() as u16;
                 if let Arg::Lbl(lbl) = call.args.0 {
                     call.args.0 = Arg::Imm((*labels.get(&lbl).unwrap()).into())
                 }
@@ -107,7 +116,8 @@ fn assemble_pass2(lines: Vec<Line>) -> Result<Vec<u8>, AssemblerError> {
 pub fn assemble(asm: String) -> Result<Vec<u8>, AssemblerError> {
     let tokens = tokenize::tokenize(asm)?;
     let pass1 = assemble_pass1(tokens)?;
-    let pass2 = assemble_pass2(pass1)?;
+    let pass2 = assemble_pass2(pass1);
+    let pass3 = assemble_pass3(pass2)?;
 
-    Ok(pass2)
+    Ok(pass3)
 }

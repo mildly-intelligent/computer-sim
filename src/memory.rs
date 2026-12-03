@@ -118,7 +118,7 @@ impl Display for Ram {
         let pad_stack = if stack.is_empty() { "" } else { "\n\n" };
         let prog = self.get_program_mem();
 
-        writeln!(f, "==START RAM===\n{main}{pad_main}{stack}{pad_stack}{prog}\n==END RAM==")
+        writeln!(f, "==START RAM===\n{main}{pad_main}{stack:04X}{pad_stack}{prog:#02X}\n==END RAM==")
     }
 }
 impl UpperHex for Ram {
@@ -298,7 +298,7 @@ impl Default for Register {
 }
 impl From<Register> for u16 {
     fn from(value: Register) -> u16 {
-        value.high as u16 * 0x100 + value.low as u16
+        ((value.high as u16) << 8) + value.low as u16
     }
 }
 impl From<u16> for Register {
@@ -331,6 +331,8 @@ pub enum Flags {
     GT,
     /// Set when CMP has a < b
     LT,
+    /// Set when arithmetic results in an overflow
+    OF,
 }
 impl From<Flags> for Word {
     fn from(value: Flags) -> Self {
@@ -338,6 +340,7 @@ impl From<Flags> for Word {
             Flags::EQ => 0b0000_0000_0000_0001,
             Flags::GT => 0b0000_0000_0000_0010,
             Flags::LT => 0b0000_0000_0000_0100,
+            Flags::OF => 0b0000_0000_0000_1000,
         })
     }
 }

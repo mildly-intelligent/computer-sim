@@ -7,11 +7,11 @@ fn main() {
     let asm = fs::read_to_string(path).expect("couldn't read file");
 
     let mut cpu = Cpu::default();
-    let _ = cpu.ram.store_program(asm);
+    if let Err(e) = cpu.ram.store_program(asm) { println!("{e}") }
     // cpu.ram.store_string(0x0600, "mrrp mraow~ :3");
 
     let err = cpu.run().err();
     if let Some(e) = err { println!("{e}"); }
 
-    println!("{:#04X}", cpu.ram);
+    println!("{}", cpu.ram);
 }
