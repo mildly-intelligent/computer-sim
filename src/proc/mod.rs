@@ -2,7 +2,6 @@
 pub mod assembler;
 
 use crate::internal_prelude::*;
-use crate::cpu::Cpu;
 
 use std::fmt::Display;
 
@@ -15,7 +14,7 @@ impl _Args {
     /// ## Example
     /// ### ! Fails !
     /// ```should_panic
-    /// use computer::{proc::_Args, values::Arg};
+    /// use computer::{prelude::*, proc::_Args};
     /// _Args::try_new(Arg::None, Arg::Imm(0.into())).unwrap();
     /// ```
     pub fn try_new(arg1: Arg, arg2: Arg) -> Result<Self, ()> {
@@ -29,7 +28,7 @@ impl _Args {
     /// Gets the number of arguments in the group.
     /// ## Example
     /// ```
-    /// use computer::{proc::_Args, values::Arg};
+    /// use computer::{prelude::*, proc::_Args};
     /// let args = _Args::try_new(Arg::Imm(0.into()), Arg::None).unwrap();
     /// assert_eq!(args.num(), 1);
     /// ```
@@ -43,7 +42,7 @@ impl _Args {
     /// Gets the types of the two arguments as a 4-bit chunk
     /// ## Example
     /// ```
-    /// use computer::{proc::_Args, values::Arg};
+    /// use computer::{prelude::*, proc::_Args};
     /// let args = _Args::try_new(Arg::Imm(0.into()), Arg::Reg(0)).unwrap();
     /// assert_eq!(args.get_types(), 0b1101);
     /// ```
@@ -69,7 +68,7 @@ impl _Args {
     /// Gets the size in bytes of the value
     /// # Example
     /// ```
-    /// use computer::{proc::_Args, values::Arg};
+    /// use computer::{prelude::*, proc::_Args};
     /// let args = _Args::try_new(Arg::Imm(0.into()), Arg::Reg(0)).unwrap();
     /// assert_eq!(args.get_size(), 3);
     /// ```
@@ -278,8 +277,8 @@ impl InstructionCall {
     /// Gets the byte string for the full call
     /// # Example
     /// ```
-    /// use computer::{proc::{InstructionCall as IC, Instruction, _Args}, values::Arg};
-    /// let call = IC::try_new(
+    /// use computer::prelude::*;
+    /// let call = InstructionCall::try_new(
     ///     Instruction::PUSH,
     ///     Arg::Imm(5.into()),
     ///     Arg::None,
@@ -322,30 +321,6 @@ impl InstructionCall {
     /// Gets the number of bytes the call takes
     pub fn get_size(&self) -> usize {
         2 + self.args.get_size()
-    }
-
-    /// Runs the instruction on the CPU
-    pub fn run(self, cpu: &mut Cpu) -> Result<(), RuntimeError> {
-        match self.instruction {
-            Instruction::ADD =>  Cpu::ADD(cpu, self.args.try_into()?).result(),
-            Instruction::CMP =>  Cpu::CMP(cpu, self.args.try_into()?).result(),
-            Instruction::DEC =>  Cpu::DEC(cpu, self.args.try_into()?).result(),
-            Instruction::DIV =>  Cpu::DIV(cpu, self.args.try_into()?).result(),
-            Instruction::HLT =>  Cpu::HLT(cpu, self.args.try_into()?).result(),
-            Instruction::INC =>  Cpu::INC(cpu, self.args.try_into()?).result(),
-            Instruction::INT =>  Cpu::INT(cpu, self.args.try_into()?).result(),
-            Instruction::JMP =>  Cpu::JMP(cpu, self.args.try_into()?).result(),
-            Instruction::JEQ =>  Cpu::JEQ(cpu, self.args.try_into()?).result(),
-            Instruction::JL =>   Cpu::JL(cpu, self.args.try_into()?).result(),
-            Instruction::JG =>   Cpu::JG(cpu, self.args.try_into()?).result(),
-            Instruction::JO =>   Cpu::JO(cpu, self.args.try_into()?).result(),
-            Instruction::MOV =>  Cpu::MOV(cpu, self.args.try_into()?).result(),
-            Instruction::MUL =>  Cpu::MUL(cpu, self.args.try_into()?).result(),
-            Instruction::NOP =>  Cpu::NOP(cpu, self.args.try_into()?).result(),
-            Instruction::POP =>  Cpu::POP(cpu, self.args.try_into()?).result(),
-            Instruction::PUSH => Cpu::PUSH(cpu, self.args.try_into()?).result(),
-            Instruction::SUB =>  Cpu::SUB(cpu, self.args.try_into()?).result(),
-        }
     }
 }
 impl Display for InstructionCall {

@@ -1,17 +1,18 @@
 use std::fmt::{Display, UpperHex};
 
+/// 16-bit Value
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord)]
 pub struct Word(u8, u8);
 impl Word {
+    /// Create a new [Word] from its high and low bytes.
+    /// To get a [Word] from a [u16], use [Word::from] instead
     pub fn new(low: u8, high: u8) -> Self {
         Self (low, high)
     }
 
-    pub fn raw(&self) -> Vec<u8> {
-        vec![self.0, self.1]
-    }
-
+    /// Get the low byte
     pub fn low(self) -> u8 { self.0 }
+    /// Get the high byte
     pub fn high(self) -> u8 { self.1 }
 }
 impl From<u16> for Word {

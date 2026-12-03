@@ -77,8 +77,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
 
 /// Second pass of the assembler.
 /// 
-/// Qualifies labels and replaces them with byte indices.
-/// Also strips [Line::Comment]s and [Line::Blank] lines.
+/// Gets a table of label hashes and positions
 fn assemble_pass2(lines: Vec<Line>) -> (HashMap<u8, u16>, Vec<Line>) {
     let mut labels = HashMap::new();
 
@@ -94,6 +93,9 @@ fn assemble_pass2(lines: Vec<Line>) -> (HashMap<u8, u16>, Vec<Line>) {
     (labels, lines)
 }
 
+/// Third pass of the assembler
+/// 
+/// Qualifies [Arg::Lbl]s their actual position as [Arg::Imm] and converts to bytes.
 fn assemble_pass3((labels, lines): (HashMap<u8, u16>, Vec<Line>)) -> Result<Vec<u8>, AssemblerError> {
     let mut bytes = Vec::new();
     

@@ -15,10 +15,14 @@ pub(crate) mod registers {
 }
 use registers::*;
 
+/// Output status of an instruction
 #[derive(Debug)]
 pub enum Status {
+    /// Ran successfully
     Pass,
+    /// Ran successfully and told the computer to halt
     Halt,
+    /// Failed
     Fail(RuntimeError),
 }
 use Status::*;
@@ -70,9 +74,10 @@ impl Cpu {
     /// Gets the CPU's nth register
     /// ## Example
     /// ```
-    /// use computer::cpu::Cpu;
-    /// let cpu = Cpu::default();
-    /// assert_eq!(*cpu.get_reg(2), cpu.cx);
+    /// use computer::prelude::*;
+    /// let mut cpu = Cpu::default();
+    /// cpu.set_reg(CX, 453.into());
+    /// assert_eq!(cpu.get_reg(CX), 453);
     /// ```
     pub fn get_reg(&self, index: u8) -> Word {
         match index {
@@ -87,6 +92,14 @@ impl Cpu {
         }
     }
 
+    /// Sets the CPU's nth register to some `value`
+    /// ## Example
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut cpu = Cpu::default();
+    /// cpu.set_reg(CX, 453.into());
+    /// assert_eq!(cpu.get_reg(CX), 453);
+    /// ```
     pub fn set_reg(&mut self, index: u8, word: Word) {
         match index {
             AX => self.ax.set(word),
@@ -100,8 +113,25 @@ impl Cpu {
         }
     }
 
+    /// Gets the value of a given flag. See [Flags] for a list of flags
+    /// ## Examples
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut cpu = Cpu::default();
+    /// cpu.set_flag(Flags::OF);
+    /// assert_eq!(cpu.get_flag(Flags::OF), true)
+    /// ```
     pub fn get_flag(&self, flag: Flags) -> bool { self.flags.get() & flag != 0 }
+    /// Sets a given flag to 1. See [Flags] for a list of flags
+    /// ## Examples
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut cpu = Cpu::default();
+    /// cpu.set_flag(Flags::OF);
+    /// assert_eq!(cpu.get_flag(Flags::OF), true)
+    /// ```
     pub fn set_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) | flag)) }
+    /// Sets a given flag to 0, see [Cpu::set_flag] for usage
     pub fn unset_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) & !flag)) }
 
     pub fn ADD(&mut self, Args2(a,b): Args2) -> Status {
@@ -118,7 +148,7 @@ impl Cpu {
 
         let result = u16::from(a_val) as u32 + u16::from(b) as u32;
 
-        if result > u32::MAX {
+        if result > u16::MAX.into() {
             self.set_flag(Flags::OF);
             self.set_reg(a, ((result % u32::MAX) as u16).into());
         } else {
@@ -362,13 +392,43 @@ impl Cpu {
         Ok(call)
     }
 
+    pub fn run_call(&mut self, call: InstructionCall) -> Status {
+        match call.instruction {
+            Instruction::CMP =>  self.CMP(call.args.try_into().unwrap()),
+            Instruction::ADD =>  self.ADD(call.args.try_into().unwrap()),
+            Instruction::DEC =>  self.DEC(call.args.try_into().unwrap()),
+            Instruction::DIV =>  self.DIV(call.args.try_into().unwrap()),
+            Instruction::HLT =>  self.HLT(call.args.try_into().unwrap()),
+            Instruction::INC =>  self.INC(call.args.try_into().unwrap()),
+            Instruction::INT =>  self.INT(call.args.try_into().unwrap()),
+            Instruction::JMP =>  self.JMP(call.args.try_into().unwrap()),
+            Instruction::JEQ =>  self.JEQ(call.args.try_into().unwrap()),
+            Instruction::JL =>   self.JL(call.args.try_into().unwrap()),
+            Instruction::JG =>   self.JG(call.args.try_into().unwrap()),
+            Instruction::JO =>   self.JO(call.args.try_into().unwrap()),
+            Instruction::MOV =>  self.MOV(call.args.try_into().unwrap()),
+            Instruction::MUL =>  self.MUL(call.args.try_into().unwrap()),
+            Instruction::NOP =>  self.NOP(call.args.try_into().unwrap()),
+            Instruction::POP =>  self.POP(call.args.try_into().unwrap()),
+            Instruction::PUSH => self.PUSH(call.args.try_into().unwrap()),
+            Instruction::SUB =>  self.SUB(call.args.try_into().unwrap()),
+        }
+    }
+
     /// Runs the cpu!!
     pub fn run(&mut self) -> Result<(), RuntimeError> {
         for i in 0..200 {
             // #[cfg(debug_assertions)] println!("{self}");
-            let status = self.read_instruction()?.run(self).into();
-            if matches!(status, Halt) { break }
+            let call = self.read_instruction()?;
+            let status = self.run_call(call);
+
+            match status {
+                Pass => (),
+                Halt => break,
+                Fail(e) => Err(e)?,
+            }
         }
+        
         Ok(())
     }
 }

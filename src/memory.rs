@@ -6,12 +6,12 @@ use std::fmt::{self, Display, UpperHex};
 /// Large enough to be accessed with a 16-bit address
 pub const SIZE: usize = 2usize.pow(16);
 
-// #region RAM
-/// Class to store the Random Access Memory
-/// $0x0000-$0x7FFF - Main memory
-/// $0x8000-$0xB999 - Stack memory
-/// $0xC000-$0xFFFF - Program memory
-pub struct Ram([u8; SIZE]);
+/// Class to store the Random Access Memory.
+/// Memory has three sections:
+/// - $0x0000-$0x7FFF - Main memory
+/// - $0x8000-$0xB999 - Stack memory
+/// - $0xC000-$0xFFFF - Program memory
+pub struct Ram(pub [u8; SIZE]);
 impl Ram {
     /// Gets the byte at `addr`
     /// ## Example
@@ -34,6 +34,19 @@ impl Ram {
     /// ```
     pub fn get_word(&self, addr: u16) -> u16 {
         ((self.0[addr as usize] as u16) << 8) + self.0[addr as usize + 1] as u16
+    }
+
+    /// Gets an arbitrary number of bytes as a [Vec] starting at some `addr`
+    /// ## Examples
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut ram = Ram::default();
+    /// ram.store_string(0x3200, "mrraow~~");
+    /// assert_eq!(ram.get_bytes(0x3200, 8), vec![b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'~']);
+    /// ```
+    pub fn get_bytes(&self, addr: u16, bytes: usize) -> Vec<u8> {
+        let addr = addr as usize;
+        self.0.to_vec()[addr..addr+bytes].to_vec()
     }
 
     /// Reads two-byte value at `addr` into the register `reg`
@@ -67,11 +80,22 @@ impl Ram {
         self.0[addr as usize + 1] = value.high();
     }
 
+    /// Stores a list of bytes to memory starting at `addr`
+    /// ## Example
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut ram = Ram::default();
+    /// ram.store_bytes(0x0012, vec![3, 1, 4]);
+    /// assert_eq!(ram.get_bytes(0x0012, 3), vec![3, 1, 4]);
+    /// ```
     pub fn store_bytes(&mut self, addr: u16, bytes: Vec<u8>) {
         for (i, byte) in bytes.iter().enumerate() {
             self.store(i as u16 + addr, *byte);
         }
     }
+
+    /// Stores a string into memory at a given `addr`.
+    /// This function is a wrapper of [Ram::store_bytes] therefore usage is near identical.
     pub fn store_string(&mut self, addr: u16, string: impl ToString) {
         self.store_bytes(addr, string.to_string().chars().map(|a| a as u8).collect())
     }
@@ -80,6 +104,7 @@ impl Ram {
         self.store_bytes(0xC000, prog);
     }
 
+    /// Assembles and loads an asm script into the program ROM. See [crate::proc::assembler::assemble]
     pub fn store_program(&mut self, asm: String) -> Result<(), AssemblerError> {
         let prog = crate::proc::assembler::assemble(asm)?;
         self.store_program_raw(prog);
@@ -248,9 +273,7 @@ impl<const N: usize> UpperHex for Chunk<N> {
         write!(f, "{start}{data}{end}")
     }
 }
-// #endregion
 
-// #region Registers
 /// A two-byte value
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub struct Register {
@@ -270,18 +293,35 @@ impl Register {
     /// Gets the bytes in little-endian form
     /// ## Example
     /// ```
-    /// let ax = computer::memory::Register { index: 0, high: 0x42, low: 0x37 };
+    /// use computer::prelude::*;
+    /// let ax = Register { index: 0, high: 0x42, low: 0x37 };
     /// assert_eq!(ax.raw(), 0x3742);
     /// ```
     pub fn raw(self) -> u16 {
         ((self.low as u16) << 8) + self.high as u16
     }
 
+    /// Sets the register to a [Word]
+    /// ## Example
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut ax = Register { index: 0, high: 0x42, low: 0x37 };
+    /// ax.set(0x1234.into());
+    /// assert_eq!(ax.get(), 0x1234);
+    /// ```
     pub fn set(&mut self, word: Word) {
         self.high = word.high();
         self.low = word.low();
     }
 
+
+    /// Gets the register's value as a [Word]
+    /// ## Example
+    /// ```
+    /// use computer::prelude::*;
+    /// let ax = Register { index: 0, high: 0x42, low: 0x37 };
+    /// assert_eq!(ax.get(), 0x4237)
+    /// ```
     pub fn get(self) -> Word {
         Word::new(self.low, self.high)
     }
@@ -365,4 +405,3 @@ impl core::ops::BitAnd<Flags> for Word {
         self & Word::from(rhs)
     }
 }
-// #endregion

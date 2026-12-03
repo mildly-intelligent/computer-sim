@@ -9,11 +9,8 @@ path = "src/lib.rs"
 
 [[bin]]
 name = "main"
-path = "src/bin/main.rs"
-
-[[bin]]
-name = "assembly"
-path = "src/bin/asm.rs"
+path = "src/main.rs"
+test = false
 
 [dependencies]
 hex = "0.4.3"
