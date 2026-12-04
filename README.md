@@ -9,34 +9,29 @@ This project was made without the use of generative AI
   - Complete with 4 accessible general purpose registers
   - 16-bit memory addressing
   - Labels
-  - Custom instruction set
+  - Custom instruction set with 19 instructions
 - 64kB functional ram
-- The functionality of the instructions have not all been completed yet so running does not yet work
+- Fully functioning interpreter
 
-### Assembler example
-Assembly:
+### Assembly
+- The assembly used is kind of an unholy love child of AT&T and GNU with no real rhyme or reason.
+For example:
 ```assembly
 MOV %bx 0 ; F_n-2
 MOV %ax 1 ; F_n-1
 
+MOV %dx 0 ; Initialize loop index
 _loop:
-    PUSH %ax ; Store number to stack
+  PUSH %ax ; Store number to stack
 
-    MOV %cx %ax ; Store prev number
-    ADD %bx ; Get new n-1
-    MOV %bx %cx ; Set n-2 to previous n-1
+  MOV %cx %ax ; Store prev number
+  ADD %ax %bx ; Add n-2 to n-1
+  MOV %bx %cx ; Set n-2 to previous n-1
 
-    JMP _loop ; loop
-```
-Output:
-```
-0x13 0b01_11 0x01 0x0000
-0x13 0b01_11 0x00 0x0100
-0x10 0b01_00 0x00
-0x13 0b01_01 0x20 0x00
-0x0A 0b01_00 0x01
-0x13 0b01_01 0x01 0x02
-0x14 0b11_00 0x0A00
+  ; Loops 25 times
+  INC %dx    ; Adds 1 to index
+  CMP %dx 25 ; Compares the index to 25
+  JL _loop   ; Loops if the index is less than 25
 ```
 
 ## Why
@@ -46,7 +41,10 @@ This project has also helped me a ton in learning Rust. My code here is probably
 
 ## How to use
 
-- Download the `.zip` file from the [release](https://github.com/mildly-intelligent/computer-sim/releases/tag/v1.0) and extract it.
-- The `assembly` file *should* be executable
-  - If not, run the command `chmod +x ./assembly` in the directory with the file
-- Simply run the executable with a filepath to some assembly (examples are provided in the `.zip`)
+- Download the `.zip` file from the [release](https://github.com/mildly-intelligent/computer-sim/releases/tag/v2.0) and extract it.
+- `cd` into the directory in your terminal.
+- The `main` file *should* be executable.
+  - If not, run the command `chmod +x ./main`
+- Sample scripts are provided in `./assembly/`.
+- To run a script type `./main <FILEPATH>` where `<FILEPATH>` is the path to the script
+- You should get the ending state of the CPU printed to the terminal
