@@ -448,6 +448,27 @@ impl Default for Cpu {
 }
 impl Display for Cpu {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "%ax: {}\n%bx: {}\n%cx: {}\n%dx: {}\n%sp: {}\n%ip: {}\n%flags: {}\nRAM: {}", self.ax,self.bx,self.cx,self.dx,self.sp,self.ip,self.flags, self.ram)
+        let ram = format!("{}", self.ram)
+            .split('\n')
+            .map(|a| "    ".to_owned() + a)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let ram = ram.trim();
+
+        write!(f, "\x1b[1m===BEGIN REGISTERS===\x1b[0m
+    %ax: {}
+    %bx: {}
+    %cx: {}
+    %dx: {}
+    %sp: {}
+    %ip: {}
+    %flags: {}
+\x1b[1m===END REGISTERS===\x1b[0m
+
+
+\x1b[1m===START RAM===\x1b[0m
+    {ram}
+\x1b[1m===END RAM===\x1b[0m",
+        self.ax,self.bx,self.cx,self.dx,self.sp,self.ip,self.flags)
     }
 }

@@ -143,12 +143,11 @@ impl Display for Ram {
         let pad_stack = if stack.is_empty() { "" } else { "\n\n" };
         let prog = self.get_program_mem();
 
-        writeln!(f, "==START RAM===\n{main}{pad_main}{stack:04X}{pad_stack}{prog:#02X}\n==END RAM==")
+        writeln!(f, "{main}{pad_main}{stack:04X}{pad_stack}{prog:#02X}")
     }
 }
 impl UpperHex for Ram {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "===START RAM===\n")?;
         let main_mem = self.get_main_mem();
         fmt::UpperHex::fmt(&main_mem, f)?;
         if !main_mem.is_empty() { write!(f, "\n\n")? }
@@ -158,7 +157,6 @@ impl UpperHex for Ram {
         if !stack_mem.is_empty() { write!(f, "\n\n")? }
         
         fmt::UpperHex::fmt(&self.get_program_mem(), f)?;
-        write!(f, "\n===END RAM===")?;
 
         Ok(())
     }
@@ -184,9 +182,12 @@ impl<const N: usize> Chunk<N> {
     }
 
     fn nulls(&self) -> (usize, usize) {
-        let end = self.end_nulls(true);
+        let mut end = self.end_nulls(true);
+        if end < 5 { end = 0 }
         let mut start = self.end_nulls(false);
-        if end == start { start = 0; };
+        if start < 5 { start = 0 }
+
+        if end == N && start == N { start = 0; };
 
         (start, end)
     }
@@ -213,12 +214,12 @@ impl<const N: usize> Display for Chunk<N> {
         let (start_cut, end_cut) = self.nulls();
 
         let start = if start_cut > 0 {
-            format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
+            format!("==START {}== \x1b[3m{start_cut} null bytes hidden...\x1b[0m\n", self.name.to_uppercase())
         } else {
             format!("==START {}==\n", self.name.to_uppercase())
         };
         let end = if end_cut > 0 {
-            format!("==END {}== ...{end_cut} null bytes hidden", self.name.to_uppercase())
+            format!("==END {}== \x1b[3m...{end_cut} null bytes hidden\x1b[0m", self.name.to_uppercase())
         } else {
             format!("==END {}==", self.name.to_uppercase())
         };
@@ -260,12 +261,12 @@ impl<const N: usize> UpperHex for Chunk<N> {
         let (start_cut, end_cut) = self.nulls();
 
         let start = if start_cut > 0 && end_cut!=start_cut {
-            format!("==START {}== {start_cut} null bytes hidden...\n", self.name.to_uppercase())
+            format!("==START {}== \x1b[3m{start_cut} null bytes hidden...\x1b[0m\n", self.name.to_uppercase())
         } else {
             format!("==START {}==\n", self.name.to_uppercase())
         };
         let end = if end_cut > 0 && end_cut!=start_cut {
-            format!("==END {}== ...{end_cut} null bytes hidden", self.name.to_uppercase())
+            format!("==END {}== \x1b[3m...{end_cut} null bytes hidden\x1b[0m", self.name.to_uppercase())
         } else {
             format!("==END {}==", self.name.to_uppercase())
         };
