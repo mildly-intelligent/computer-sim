@@ -144,6 +144,7 @@ pub enum Instruction {
     MUL =  0x0D,
     PUSH = 0x10,
     SUB =  0x11,
+    REM =  0x1B,
     MOV =  0x13,
     CMP =  0x19,
 }
@@ -172,6 +173,7 @@ impl Instruction {
             Self::MUL   |
             Self::ADD   |
             Self::SUB   |
+            Self::REM   |
             Self::CMP   |
             Self::MOV  => 2,
         }
@@ -197,6 +199,7 @@ impl Display for Instruction {
             Self::POP => "POP",
             Self::PUSH => "PUSH",
             Self::SUB => "SUB",
+            Self::REM => "REM",
             Self::CMP => "CMP",
         };
         write!(f, "{}", instruction)
@@ -225,6 +228,7 @@ impl TryFrom<u8> for Instruction {
             0x15 => Ok(Self::INT),
             0x19 => Ok(Self::CMP),
             0x1A => Ok(Self::JO),
+            0x1B => Ok(Self::REM),
             _ => Err(RuntimeError::UnknownOpCode(value))
         }
     }
@@ -250,6 +254,7 @@ impl TryFrom<String> for Instruction {
             "MUL" => Ok(Self::MUL),
             "PUSH" => Ok(Self::PUSH),
             "SUB" => Ok(Self::SUB),
+            "REM" => Ok(Self::REM),
             "MOV" => Ok(Self::MOV),
             "CMP" => Ok(Self::CMP),
             _ => Err(AssemblerError::UnknownInstruction(value.to_uppercase()))

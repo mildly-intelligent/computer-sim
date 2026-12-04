@@ -337,6 +337,22 @@ impl Cpu {
 
         Pass
     }
+    fn REM(&mut self, Args2(a,b): Args2) -> Status {
+        let a = match a {
+            Value::Reg(index) => index,
+            _ => panic!("Type error"),
+        };
+        let a_val = self.get_reg(a);
+        let b = match b {
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::Imm(imm) => imm
+        };
+
+        self.set_reg(a, a_val % b);
+
+        Pass
+    }
     fn SUB(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
@@ -411,6 +427,7 @@ impl Cpu {
             Instruction::NOP =>  self.NOP(call.args.try_into().unwrap()),
             Instruction::POP =>  self.POP(call.args.try_into().unwrap()),
             Instruction::PUSH => self.PUSH(call.args.try_into().unwrap()),
+            Instruction::REM =>  self.REM(call.args.try_into().unwrap()),
             Instruction::SUB =>  self.SUB(call.args.try_into().unwrap()),
         }
     }
