@@ -14,3 +14,4 @@ test = false
 
 [dependencies]
 hex = "0.4.3"
+num = "0.4.3"

@@ -75,7 +75,7 @@ impl Ram {
     /// assert_eq!(ram.get(0x0050), 0x37);
     /// assert_eq!(ram.get(0x0051), 0x42);
     /// ```
-    pub fn store_word(&mut self, addr: u16, value: Word) {
+    pub fn store_word(&mut self, addr: u16, value: WordU) {
         self.0[addr as usize] = value.low();
         self.0[addr as usize + 1] = value.high();
     }
@@ -309,7 +309,7 @@ impl Register {
     /// ax.set(0x1234.into());
     /// assert_eq!(ax.get(), 0x1234);
     /// ```
-    pub fn set(&mut self, word: Word) {
+    pub fn set(&mut self, word: WordU) {
         self.high = word.high();
         self.low = word.low();
     }
@@ -322,8 +322,8 @@ impl Register {
     /// let ax = Register { index: 0, high: 0x42, low: 0x37 };
     /// assert_eq!(ax.get(), 0x4237)
     /// ```
-    pub fn get(self) -> Word {
-        Word::new(self.low, self.high)
+    pub fn get(self) -> WordU {
+        WordU::new(self.low, self.high)
     }
 }
 impl std::fmt::Display for Register {
@@ -374,9 +374,9 @@ pub enum Flags {
     /// Set when arithmetic results in an overflow
     OF,
 }
-impl From<Flags> for Word {
+impl From<Flags> for WordU {
     fn from(value: Flags) -> Self {
-        Word::from(match value {
+        WordU::from(match value {
             Flags::EQ => 0b0000_0000_0000_0001,
             Flags::GT => 0b0000_0000_0000_0010,
             Flags::LT => 0b0000_0000_0000_0100,
@@ -385,23 +385,23 @@ impl From<Flags> for Word {
     }
 }
 impl std::ops::Not for Flags {
-    type Output = Word;
+    type Output = WordU;
 
     fn not(self) -> Self::Output {
-        (!Word::from(self)).into()
+        (!WordU::from(self)).into()
     }
 }
-impl core::ops::BitOr<Flags> for Word {
-    type Output = Word;
+impl core::ops::BitOr<Flags> for WordU {
+    type Output = WordU;
 
     fn bitor(self, rhs: Flags) -> Self::Output {
-        self | Word::from(rhs)
+        self | WordU::from(rhs)
     }
 }
-impl core::ops::BitAnd<Flags> for Word {
-    type Output = Word;
+impl core::ops::BitAnd<Flags> for WordU {
+    type Output = WordU;
 
     fn bitand(self, rhs: Flags) -> Self::Output {
-        self & Word::from(rhs)
+        self & WordU::from(rhs)
     }
 }

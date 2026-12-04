@@ -79,7 +79,7 @@ impl Cpu {
     /// cpu.set_reg(CX, 453.into());
     /// assert_eq!(cpu.get_reg(CX), 453);
     /// ```
-    pub fn get_reg(&self, index: u8) -> Word {
+    pub fn get_reg(&self, index: u8) -> WordU {
         match index {
             AX => self.ax.get(),
             BX => self.bx.get(),
@@ -100,7 +100,7 @@ impl Cpu {
     /// cpu.set_reg(CX, 453.into());
     /// assert_eq!(cpu.get_reg(CX), 453);
     /// ```
-    pub fn set_reg(&mut self, index: u8, word: Word) {
+    pub fn set_reg(&mut self, index: u8, word: WordU) {
         match index {
             AX => self.ax.set(word),
             BX => self.bx.set(word),
@@ -134,7 +134,7 @@ impl Cpu {
     /// Sets a given flag to 0, see [Cpu::set_flag] for usage
     pub fn unset_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) & !flag)) }
 
-    pub fn ADD(&mut self, Args2(a,b): Args2) -> Status {
+    fn ADD(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             _ => panic!("Type error"),
@@ -157,7 +157,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn CMP(&mut self, Args2(a, b): Args2) -> Status {
+    fn CMP(&mut self, Args2(a, b): Args2) -> Status {
         let a = match a {
             Value::Reg(reg)  => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
@@ -175,7 +175,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn DEC(&mut self, Args1(a): Args1) -> Status {
+    fn DEC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             _ => panic!("Type error"),
@@ -184,7 +184,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn DIV(&mut self, Args2(a,b): Args2) -> Status {
+    fn DIV(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             _ => panic!("Type error"),
@@ -200,8 +200,8 @@ impl Cpu {
 
         Pass
     }
-    pub fn HLT(&mut self, args: Args0) -> Status { Halt }
-    pub fn INC(&mut self, Args1(a): Args1) -> Status {
+    fn HLT(&mut self, args: Args0) -> Status { Halt }
+    fn INC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             _ => panic!("Type error"),
@@ -210,7 +210,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn INT(&mut self, Args1(a): Args1) -> Status {
+    fn INT(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Imm(value) => value,
             _ => panic!("Type error"),
@@ -218,7 +218,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn JMP(&mut self, Args1(a): Args1) -> Status {
+    fn JMP(&mut self, Args1(a): Args1) -> Status {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
@@ -228,7 +228,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn JEQ(&mut self, Args1(a): Args1) -> Status {
+    fn JEQ(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::EQ) { return Pass }
 
         let ip = match a {
@@ -240,7 +240,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn JG(&mut self, Args1(a): Args1) -> Status {
+    fn JG(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::GT) { return Pass }
 
         let ip = match a {
@@ -252,7 +252,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn JL(&mut self, Args1(a): Args1) -> Status {
+    fn JL(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::LT) { return Pass }
 
         let ip = match a {
@@ -264,7 +264,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn JO(&mut self, Args1(a): Args1) -> Status {
+    fn JO(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::OF) { return Pass }
 
         let ip = match a {
@@ -276,7 +276,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn MOV(&mut self, Args2(a, b): Args2) -> Status {
+    fn MOV(&mut self, Args2(a, b): Args2) -> Status {
         match a {
             Value::Reg(regA) => {
                 match b {
@@ -297,7 +297,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn MUL(&mut self, Args2(a,b): Args2) -> Status {
+    fn MUL(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             _ => panic!("Type error"),
@@ -314,8 +314,8 @@ impl Cpu {
         Pass
     }
     // pub fn NEG(&mut self) {todo!()}
-    pub fn NOP(&mut self, args: Args0) -> Status { Pass }
-    pub fn POP(&mut self, Args1(a): Args1) -> Status {
+    fn NOP(&mut self, args: Args0) -> Status { Pass }
+    fn POP(&mut self, Args1(a): Args1) -> Status {
         let val = self.ram.get_word(self.sp.into()).into();
         match a {
             Value::Reg(index)  => self.set_reg(index, val),
@@ -325,7 +325,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn PUSH(&mut self, Args1(a): Args1) -> Status {
+    fn PUSH(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index)  => self.get_reg(index),
             Value::Adr(addr) => self.ram.get_word(addr.into()).into(),
@@ -337,7 +337,7 @@ impl Cpu {
 
         Pass
     }
-    pub fn SUB(&mut self, Args2(a,b): Args2) -> Status {
+    fn SUB(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             _ => panic!("Type error"),
@@ -371,15 +371,15 @@ impl Cpu {
         let operand1 = match types & 0b1100 {
             0b0000 => Arg::None,
             0b0100 => Arg::Reg(self.read_program_rom()?),
-            0b1000 => Arg::Adr(Word::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b1100 => Arg::Imm(Word::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b1000 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b1100 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let operand2 = match types & 0b0011 {
             0b0000 => Arg::None,
             0b0001 => Arg::Reg(self.read_program_rom()?),
-            0b0010 => Arg::Adr(Word::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0011 => Arg::Imm(Word::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0010 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0011 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let call = InstructionCall {
@@ -428,7 +428,7 @@ impl Cpu {
                 Fail(e) => Err(e)?,
             }
         }
-        
+
         Ok(())
     }
 }

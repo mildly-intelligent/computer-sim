@@ -89,8 +89,8 @@ impl _Args {
         }
     }
 }
-impl Into<(Option<Word>, Option<Word>)> for _Args {
-    fn into(self) -> (Option<Word>, Option<Word>) {
+impl Into<(Option<WordU>, Option<WordU>)> for _Args {
+    fn into(self) -> (Option<WordU>, Option<WordU>) {
         (
             Value::try_from(self.0).ok().and_then(|a| Some(a.into())),
             Value::try_from(self.1).ok().and_then(|a| Some(a.into())),

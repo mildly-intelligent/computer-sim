@@ -23,9 +23,9 @@ pub enum Token {
     /// Blank line (unused)
     Blank,
     /// Immediate value
-    Immediate(Word),
+    Immediate(WordU),
     /// Address in memory
-    Address(Word),
+    Address(WordU),
     /// Cpu [register](crate::memory::Register)
     Register(u8),
     /// Line that creates a new [Token::Label]
