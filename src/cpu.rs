@@ -180,7 +180,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
         };
 
-        println!("A: {a}, B: {b}");
+        
 
         if a == b { self.set_flag(Flags::EQ); }
         else if a > b { self.set_flag(Flags::GT); }
@@ -243,9 +243,9 @@ impl Cpu {
         Pass
     }
     fn JE(&mut self, Args1(a): Args1) -> Status {
-        println!("{:08b}", u16::from(self.flags));
+        
         if !self.get_flag(Flags::EQ) { return Pass }
-        println!("{:08b}", u16::from(self.flags));
+        
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
@@ -312,7 +312,7 @@ impl Cpu {
                     Value::Imm(imm) => self.set_reg(regA, imm.into()),
                     _ => panic!("Type error"),
                 }
-                println!("{}", self.get_reg(regA));
+                
             },
             Value::Adr(adr) => {
                 match b {
@@ -381,7 +381,7 @@ impl Cpu {
             Value::Imm(imm) => imm
         };
 
-        println!("A: {a_val}, B: {b}, OUT: {}", a_val%b);
+        
 
         self.set_reg(a, a_val % b);
 
