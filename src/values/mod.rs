@@ -7,19 +7,22 @@ pub use numbers::*;
 pub enum Value {
     Reg(u8),
     Adr(WordU),
+    RegAdr(u8),
     Imm(WordU),
 }
 impl Value {
     pub fn get_type(&self) -> u8 {
         match self {
-            Self::Reg(_) => 0b01,
-            Self::Adr(_) => 0b10,
-            Self::Imm(_) => 0b11,
+            Self::Reg(_) => 0b0001,
+            Self::Adr(_) => 0b0010,
+            Self::Imm(_) => 0b0011,
+            Self::RegAdr(_) => 0b0100,
         }
     }
 
     pub fn get_size(&self) -> usize {
         match self {
+            Self::RegAdr(_) |
             Self::Reg(_) => 1,
             Self::Adr(_)  |
             Self::Imm(_) => 2,
@@ -36,6 +39,7 @@ impl Into<WordU> for Value {
         match self {
             Self::Reg(index) => (index as u16).into(),
             Self::Adr(word) => word,
+            Self::RegAdr(index) => (index as u16).into(),
             Self::Imm(word) => word,
         }
     }
@@ -45,6 +49,7 @@ impl Into<Arg> for Value {
         match self {
             Self::Reg(val) => Arg::Reg(val),
             Self::Adr(word) => Arg::Adr(word),
+            Self::RegAdr(val) => Arg::RegAdr(val),
             Self::Imm(word) => Arg::Imm(word),
         }
     }
@@ -56,6 +61,7 @@ impl TryFrom<Arg> for Value {
         Ok(match value {
             Arg::Reg(val) => Value::Reg(val),
             Arg::Adr(word) => Value::Adr(word),
+            Arg::RegAdr(val) => Value::RegAdr(val),
             Arg::Imm(word) => Value::Imm(word),
             _ => Err(())?
         })
@@ -72,6 +78,7 @@ pub enum Arg {
     None,
     Reg(u8),
     Adr(WordU),
+    RegAdr(u8),
     Imm(WordU),
     Lbl(u8),
 }
@@ -85,6 +92,11 @@ impl Arg {
     pub fn is_some(&self) -> bool {
         !self.is_none()
     }
+
+    /// Returns the number of bytes
+    pub fn get_size(&self) -> usize {
+        Value::try_from(*self).and_then(|a| Ok(a.get_size())).unwrap_or(0)
+    }
 }
 impl From<Option<Value>> for Arg {
     fn from(value: Option<Value>) -> Self {
@@ -93,6 +105,7 @@ impl From<Option<Value>> for Arg {
             Some(value) => match value {
                 Value::Reg(v) => Arg::Reg(v),
                 Value::Adr(word) => Arg::Adr(word),
+                Value::RegAdr(v) => Arg::RegAdr(v),
                 Value::Imm(word) => Arg::Imm(word),
             },
         }
@@ -112,6 +125,7 @@ impl Display for Arg {
                 _ => panic!("Invalid register")
             },
             Self::Adr(val) => write!(f, "$0x{val:02X}"),
+            Self::RegAdr(val) => write!(f, "${}", Self::Reg(*val)),
             Self::Imm(val) => write!(f, "{val}"),
             Self::Lbl(val) => write!(f, "_{val}"),
             Self::None => write!(f, "NUL"),

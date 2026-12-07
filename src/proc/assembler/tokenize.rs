@@ -28,6 +28,8 @@ pub enum Token {
     Address(WordU),
     /// Cpu [register](crate::memory::Register)
     Register(u8),
+    /// Use value of register as address in memory
+    RegAddr(u8),
     /// Line that creates a new [Token::Label]
     NewLabel(u8),
     /// Pointer to a line in the code
@@ -55,6 +57,7 @@ impl Token {
             Self::Immediate(_)    |
             Self::Address(_)      |
             Self::Register(_)     |
+            Self::RegAddr(_)     |
             Self::Label(_)       => true,
         }
     }
@@ -104,6 +107,19 @@ impl TryFrom<UnqualifiedToken> for Token {
                     "bx" => Ok(Token::Register(1)),
                     "cx" => Ok(Token::Register(2)),
                     "dx" => Ok(Token::Register(3)),
+                    "sp" => Ok(Token::Register(4)),
+                    "ip" => Ok(Token::Register(5)),
+                    _ => Err(AssemblerError::UnknownRegister(reg)),
+                }
+            },
+            UnqualifiedToken::RegAddr(reg) => {
+                match reg.as_str() {
+                    "ax" => Ok(Token::RegAddr(0)),
+                    "bx" => Ok(Token::RegAddr(1)),
+                    "cx" => Ok(Token::RegAddr(2)),
+                    "dx" => Ok(Token::RegAddr(3)),
+                    "sp" => Ok(Token::RegAddr(4)),
+                    "ip" => Ok(Token::RegAddr(5)),
                     _ => Err(AssemblerError::UnknownRegister(reg)),
                 }
             },
@@ -142,6 +158,8 @@ pub(super) enum UnqualifiedToken {
     Address(String),
     /// See [Token::Register]
     Register(String),
+    /// See [Token::RegAddr]
+    RegAddr(String),
     /// See [Token::NewLabel]
     NewLabel(String),
     /// See [Token::Label]
@@ -155,6 +173,8 @@ impl TryFrom<String> for UnqualifiedToken {
             Ok(Self::Register(value.strip_prefix('%').unwrap_or(&value).to_string()))
         } else if value.starts_with("$0x") {
             Ok(Self::Address(value.strip_prefix("$0x").unwrap_or(&value).to_string()))
+        } else if value.starts_with("$%") {
+            Ok(Self::RegAddr(value.strip_prefix("$%").unwrap_or(&value).to_string()))
         } else if value.starts_with("0x") {
             Ok(Self::ImmediateHex(value.strip_prefix("0x").unwrap_or(&value).to_string()))
         } else if value.chars().all(char::is_numeric) {

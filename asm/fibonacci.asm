@@ -1,19 +1,20 @@
-MOV %bx 0 ; F_n-2
-MOV %ax 1 ; F_n-1
+_start:
+    MOV %bx 0 ; F_n-2
+    MOV %ax 1 ; F_n-1
 
-MOV %dx 0 ; initialize index
-PUSH %bx
-_loop:
-    PUSH %ax ; Store number to ram
+    MOV %dx 0 ; initialize index
+    PUSH %bx
+    _loop:
+        PUSH %ax ; Store number to ram
 
-    MOV %cx %ax ; Store prev number
-    ADD %ax %bx ; Add %bx to %ax
-    JO _end
-    MOV %bx %cx ; Set %bx to %cx
+        MOV %cx %ax ; Store prev number
+        ADD %ax %bx ; Add %bx to %ax
+        JO _end
+        MOV %bx %cx ; Set %bx to %cx
 
-    INC %dx
-    CMP %dx 15
-    JL _loop ; loop
+        INC %dx
+        CMP %dx 15
+        JL _loop ; loop
 
 _end:
     ; Very important step:

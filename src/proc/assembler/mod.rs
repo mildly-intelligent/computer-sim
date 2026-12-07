@@ -46,6 +46,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
                     match *operand {
                         Token::Register(v) => Arg::Reg(v),
                         Token::Address(v) => Arg::Adr(v),
+                        Token::RegAddr(v) => Arg::RegAdr(v),
                         Token::Immediate(v) => Arg::Imm(v),
                         Token::Label(v) => Arg::Lbl(v),
                         _ => return Err(AssemblerError::NotAnOperand(*operand))
@@ -57,6 +58,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
                     match *operand {
                         Token::Register(v) => Arg::Reg(v),
                         Token::Address(v) => Arg::Adr(v),
+                        Token::RegAddr(v) => Arg::RegAdr(v),
                         Token::Immediate(v) => Arg::Imm(v),
                         Token::Label(v) => Arg::Lbl(v),
                         _ => return Err(AssemblerError::NotAnOperand(*operand))

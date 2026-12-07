@@ -30,10 +30,10 @@ impl Ram {
     /// let mut ram = computer::memory::Ram::default();
     /// ram.store(0x0050, 0x42);
     /// ram.store(0x0051, 0x37);
-    /// assert_eq!(ram.get_word(0x0050), 0x4237);
+    /// assert_eq!(ram.get_word(0x0050), 0x3742);
     /// ```
     pub fn get_word(&self, addr: u16) -> u16 {
-        ((self.0[addr as usize] as u16) << 8) + self.0[addr as usize + 1] as u16
+        ((self.0[addr as usize + 1] as u16) << 8) + self.0[addr as usize] as u16
     }
 
     /// Gets an arbitrary number of bytes as a [Vec] starting at some `addr`
@@ -71,7 +71,7 @@ impl Ram {
     /// ## Example
     /// ```
     /// let mut ram = computer::memory::Ram::default();
-    /// ram.store_word(0x0050, computer::values::Word::from(0x4237));
+    /// ram.store_word(0x0050, computer::values::WordU::from(0x4237));
     /// assert_eq!(ram.get(0x0050), 0x37);
     /// assert_eq!(ram.get(0x0051), 0x42);
     /// ```
@@ -374,6 +374,8 @@ pub enum Flags {
     LT,
     /// Set when arithmetic results in an overflow
     OF,
+    /// Set when arithmetic results in a zero
+    ZF,
 }
 impl From<Flags> for WordU {
     fn from(value: Flags) -> Self {
@@ -382,6 +384,7 @@ impl From<Flags> for WordU {
             Flags::GT => 0b0000_0000_0000_0010,
             Flags::LT => 0b0000_0000_0000_0100,
             Flags::OF => 0b0000_0000_0000_1000,
+            Flags::ZF => 0b0000_0000_0001_0000,
         })
     }
 }

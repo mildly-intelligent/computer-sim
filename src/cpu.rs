@@ -92,6 +92,10 @@ impl Cpu {
         }
     }
 
+    pub fn clear_flags(&mut self) {
+        self.set_reg(FLAGS, 0.into());
+    }
+
     /// Sets the CPU's nth register to some `value`
     /// ## Example
     /// ```
@@ -121,7 +125,11 @@ impl Cpu {
     /// cpu.set_flag(Flags::OF);
     /// assert_eq!(cpu.get_flag(Flags::OF), true)
     /// ```
-    pub fn get_flag(&self, flag: Flags) -> bool { self.flags.get() & flag != 0 }
+    pub fn get_flag(&mut self, flag: Flags) -> bool {
+        let result = self.flags.get() & flag != 0;
+        self.clear_flags();
+        result
+    }
     /// Sets a given flag to 1. See [Flags] for a list of flags
     /// ## Examples
     /// ```
@@ -143,6 +151,7 @@ impl Cpu {
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
         };
 
@@ -161,13 +170,17 @@ impl Cpu {
         let a = match a {
             Value::Reg(reg)  => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
         };
         let b = match b {
             Value::Reg(reg)  => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
         };
+
+        println!("A: {a}, B: {b}");
 
         if a == b { self.set_flag(Flags::EQ); }
         else if a > b { self.set_flag(Flags::GT); }
@@ -193,6 +206,7 @@ impl Cpu {
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
         };
 
@@ -228,8 +242,10 @@ impl Cpu {
 
         Pass
     }
-    fn JEQ(&mut self, Args1(a): Args1) -> Status {
+    fn JE(&mut self, Args1(a): Args1) -> Status {
+        println!("{:08b}", u16::from(self.flags));
         if !self.get_flag(Flags::EQ) { return Pass }
+        println!("{:08b}", u16::from(self.flags));
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
@@ -276,6 +292,18 @@ impl Cpu {
 
         Pass
     }
+    fn JZ(&mut self, Args1(a): Args1) -> Status {
+        if !self.get_flag(Flags::ZF) { return Pass }
+
+        let ip = match a {
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Imm(imm) => imm,
+            _ => panic!("Type error"),
+        };
+        self.set_reg(IP, ip);
+
+        Pass
+    }
     fn MOV(&mut self, Args2(a, b): Args2) -> Status {
         match a {
             Value::Reg(regA) => {
@@ -284,6 +312,7 @@ impl Cpu {
                     Value::Imm(imm) => self.set_reg(regA, imm.into()),
                     _ => panic!("Type error"),
                 }
+                println!("{}", self.get_reg(regA));
             },
             Value::Adr(adr) => {
                 match b {
@@ -306,6 +335,7 @@ impl Cpu {
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
         };
 
@@ -329,10 +359,11 @@ impl Cpu {
         let a = match a {
             Value::Reg(index)  => self.get_reg(index),
             Value::Adr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAdr(index) => self.ram.get_word(self.get_reg(index).into()).into(),
             Value::Imm(value) => value,
         };
-        if self.sp.get() >= 0x4000 { return Fail(RuntimeError::StackOverflow) }
-        self.ram.store_word((self.get_reg(SP) + 0x8000).into(), a);
+        if self.sp.get() >= 0xC000 { return Fail(RuntimeError::StackOverflow) }
+        self.ram.store_word((self.get_reg(SP)).into(), a);
         self.sp += 2;
 
         Pass
@@ -346,8 +377,11 @@ impl Cpu {
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm
         };
+
+        println!("A: {a_val}, B: {b}, OUT: {}", a_val%b);
 
         self.set_reg(a, a_val % b);
 
@@ -362,6 +396,7 @@ impl Cpu {
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm
         };
 
@@ -384,18 +419,20 @@ impl Cpu {
         let instruction = Instruction::try_from(self.read_program_rom()?)?;
 
         let types = self.read_program_rom()?;
-        let operand1 = match types & 0b1100 {
-            0b0000 => Arg::None,
-            0b0100 => Arg::Reg(self.read_program_rom()?),
-            0b1000 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b1100 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+        let operand1 = match types & 0b11110000 {
+            0b0000_0000 => Arg::None,
+            0b0001_0000 => Arg::Reg(self.read_program_rom()?),
+            0b0010_0000 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0011_0000 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0100_0000 => Arg::RegAdr(self.read_program_rom()?),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
-        let operand2 = match types & 0b0011 {
-            0b0000 => Arg::None,
-            0b0001 => Arg::Reg(self.read_program_rom()?),
-            0b0010 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0011 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+        let operand2 = match types & 0b00001111 {
+            0b0000_0000 => Arg::None,
+            0b0000_0001 => Arg::Reg(self.read_program_rom()?),
+            0b0000_0010 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0000_0011 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0000_0100 => Arg::RegAdr(self.read_program_rom()?),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let call = InstructionCall {
@@ -418,10 +455,11 @@ impl Cpu {
             Instruction::INC =>  self.INC(call.args.try_into().unwrap()),
             Instruction::INT =>  self.INT(call.args.try_into().unwrap()),
             Instruction::JMP =>  self.JMP(call.args.try_into().unwrap()),
-            Instruction::JEQ =>  self.JEQ(call.args.try_into().unwrap()),
+            Instruction::JE =>  self.JE(call.args.try_into().unwrap()),
             Instruction::JL =>   self.JL(call.args.try_into().unwrap()),
             Instruction::JG =>   self.JG(call.args.try_into().unwrap()),
             Instruction::JO =>   self.JO(call.args.try_into().unwrap()),
+            Instruction::JZ =>   self.JZ(call.args.try_into().unwrap()),
             Instruction::MOV =>  self.MOV(call.args.try_into().unwrap()),
             Instruction::MUL =>  self.MUL(call.args.try_into().unwrap()),
             Instruction::NOP =>  self.NOP(call.args.try_into().unwrap()),
@@ -457,7 +495,7 @@ impl Default for Cpu {
             bx: Register::new(1),
             cx: Register::new(2),
             dx: Register::new(3),
-            sp: Register::new(4),
+            sp: Register {index: 4, high: 0x80, low: 0x00},
             ip: Register::new(5),
             flags: Register::new(6),
         }

@@ -44,25 +44,27 @@ impl _Args {
     /// ```
     /// use computer::{prelude::*, proc::_Args};
     /// let args = _Args::try_new(Arg::Imm(0.into()), Arg::Reg(0)).unwrap();
-    /// assert_eq!(args.get_types(), 0b1101);
+    /// assert_eq!(args.get_types(), 0b0011_0001);
     /// ```
     pub fn get_types(&self) -> u8 {
         let a: u8 = match &self.0 {
-            Arg::None   => 0b00,
-            Arg::Reg(_) => 0b01,
-            Arg::Adr(_) => 0b10,
+            Arg::None   => 0b0000,
+            Arg::Reg(_) => 0b0001,
+            Arg::Adr(_) => 0b0010,
             Arg::Lbl(_)  |
-            Arg::Imm(_) => 0b11,
+            Arg::Imm(_) => 0b0011,
+            Arg::RegAdr(_) => 0b0100,
         };
         let b: u8 = match &self.1 {
-            Arg::None   => 0b00,
-            Arg::Reg(_) => 0b01,
-            Arg::Adr(_) => 0b10,
+            Arg::None   => 0b0000,
+            Arg::Reg(_) => 0b0001,
+            Arg::Adr(_) => 0b0010,
             Arg::Lbl(_)  |
-            Arg::Imm(_) => 0b11,
+            Arg::Imm(_) => 0b0011,
+            Arg::RegAdr(_) => 0b0100,
         };
 
-        (a << 2) + b
+        (a << 4) + b
     }
 
     /// Gets the size in bytes of the value
@@ -73,18 +75,20 @@ impl _Args {
     /// assert_eq!(args.get_size(), 3);
     /// ```
     pub fn get_size(&self) -> usize {
-        (match self.get_types() & 0b1100 {
-            0b0000 => 0,
-            0b0100 => 1,
-            0b1000  |
-            0b1100 => 2,
+        (match self.get_types() & 0b11110000 {
+            0b0000_0000 => 0,
+            0b0100_0000  |
+            0b0001_0000 => 1,
+            0b0010_0000  |
+            0b0011_0000 => 2,
             _ => unreachable!(),
         }) + 
-        match self.get_types() & 0b0011 {
-            0b0000 => 0,
-            0b0001 => 1,
-            0b0010  |
-            0b0011 => 2,
+        match self.get_types() & 0b00001111 {
+            0b0000_0000 => 0,
+            0b0000_0100  |
+            0b0000_0001 => 1,
+            0b0000_0010  |
+            0b0000_0011 => 2,
             _ => unreachable!(),
         }
     }
@@ -137,10 +141,11 @@ pub enum Instruction {
     DIV =  0x0C,
     INT =  0x15,
     JMP =  0x14,
-    JEQ =  0x16,
+    JE =  0x16,
     JL =  0x17,
     JG =  0x18,
     JO =  0x1A,
+    JZ =  0x1C,
     MUL =  0x0D,
     PUSH = 0x10,
     SUB =  0x11,
@@ -164,10 +169,11 @@ impl Instruction {
             Self::POP   |
             Self::INT   |
             Self::JMP   |
-            Self::JEQ   |
+            Self::JE   |
             Self::JL   |
             Self::JG   |
             Self::JO   |
+            Self::JZ   |
             Self::PUSH => 1,
             Self::DIV   |
             Self::MUL   |
@@ -189,10 +195,11 @@ impl Display for Instruction {
             Self::INC => "INC",
             Self::INT => "INT",
             Self::JMP => "JMP",
-            Self::JEQ => "JEQ",
+            Self::JE => "JE",
             Self::JL => "JL",
             Self::JG => "JG",
             Self::JO => "JO",
+            Self::JZ => "JZ",
             Self::MOV => "MOV",
             Self::MUL => "MUL",
             Self::NOP => "NOP",
@@ -218,7 +225,7 @@ impl TryFrom<u8> for Instruction {
             0x0A => Ok(Self::ADD),
             0x0C => Ok(Self::DIV),
             0x14 => Ok(Self::JMP),
-            0x16 => Ok(Self::JEQ),
+            0x16 => Ok(Self::JE),
             0x17 => Ok(Self::JL),
             0x18 => Ok(Self::JG),
             0x0D => Ok(Self::MUL),
@@ -229,6 +236,7 @@ impl TryFrom<u8> for Instruction {
             0x19 => Ok(Self::CMP),
             0x1A => Ok(Self::JO),
             0x1B => Ok(Self::REM),
+            0x1C => Ok(Self::JZ),
             _ => Err(RuntimeError::UnknownOpCode(value))
         }
     }
@@ -247,10 +255,11 @@ impl TryFrom<String> for Instruction {
             "DIV" => Ok(Self::DIV),
             "INT" => Ok(Self::INT),
             "JMP" => Ok(Self::JMP),
-            "JEQ" => Ok(Self::JEQ),
+            "JE" => Ok(Self::JE),
             "JL" => Ok(Self::JL),
             "JG" => Ok(Self::JG),
             "JO" => Ok(Self::JO),
+            "JZ" => Ok(Self::JZ),
             "MUL" => Ok(Self::MUL),
             "PUSH" => Ok(Self::PUSH),
             "SUB" => Ok(Self::SUB),
@@ -284,11 +293,11 @@ impl InstructionCall {
     /// ```
     /// use computer::prelude::*;
     /// let call = InstructionCall::try_new(
-    ///     Instruction::PUSH,
-    ///     Arg::Imm(5.into()),
-    ///     Arg::None,
+    ///     Instruction::MOV,
+    ///     Arg::Adr(0x5000.into()),
+    ///     Arg::RegAdr(3),
     /// ).unwrap();
-    /// assert_eq!(call.as_bytes(), vec![0x10, 0b1100, 0x05, 0x00]);
+    /// assert_eq!(call.as_bytes(), vec![0x13, 0b0010_0100, 0x00, 0x50, 0x03]);
     /// ```
     pub fn as_bytes(&self) -> Vec<u8> {
         let (arg1, arg2) = self.args.into();
@@ -296,25 +305,31 @@ impl InstructionCall {
         match self.args.num() {
             0 => (),
             1 => {
-                if let Arg::Reg(reg) = self.args.0 {
-                    bytes.push(reg);
-                } else {
-                    bytes.push(arg1.unwrap().low());
-                    bytes.push(arg1.unwrap().high());
+                match self.args.0.get_size() {
+                    1 => bytes.push(arg1.unwrap().low()),
+                    2 => {
+                        bytes.push(arg1.unwrap().low());
+                        bytes.push(arg1.unwrap().high());
+                    },
+                    _ => unreachable!()
                 }
             },
             2 => {
-                if let Arg::Reg(reg) = self.args.0 {
-                    bytes.push(reg);
-                } else {
-                    bytes.push(arg1.unwrap().low());
-                    bytes.push(arg1.unwrap().high());
+                match self.args.0.get_size() {
+                    1 => bytes.push(arg1.unwrap().low()),
+                    2 => {
+                        bytes.push(arg1.unwrap().low());
+                        bytes.push(arg1.unwrap().high());
+                    },
+                    _ => unreachable!()
                 }
-                if let Arg::Reg(reg) = self.args.1 {
-                    bytes.push(reg);
-                } else {
-                    bytes.push(arg2.unwrap().low());
-                    bytes.push(arg2.unwrap().high());
+                match self.args.1.get_size() {
+                    1 => bytes.push(arg2.unwrap().low()),
+                    2 => {
+                        bytes.push(arg2.unwrap().low());
+                        bytes.push(arg2.unwrap().high());
+                    },
+                    _ => unreachable!()
                 }
             },
             _ => unreachable!(),
