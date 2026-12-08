@@ -365,7 +365,9 @@ impl core::ops::AddAssign<u16> for Register {
 }
 
 /// Flags that the CPU can set and read
+#[derive(Debug, PartialEq)]
 pub enum Flags {
+    // --byte 1-- //
     /// Set when CMP has a == b
     EQ,
     /// Set when CMP has a > b
@@ -376,15 +378,60 @@ pub enum Flags {
     OF,
     /// Set when arithmetic results in a zero
     ZF,
+    // --byte 2-- //
+    /// Set when %ax is signed
+    AS,
+    /// Set when %bx is signed
+    BS,
+    /// Set when %cx is signed
+    CS,
+    /// Set when %dx [crate::cpu::Cpu.ax] is signed
+    DS,
+}
+impl Flags {
+    /// Used to access sign of arbitrary register
+    /// # Examples
+    /// ```
+    /// use computer::prelude::*;
+    /// assert_eq!(Flags::RS << 2, Flags::CS)
+    /// ```
+    pub const RS: Flags = Self::AS;
 }
 impl From<Flags> for WordU {
     fn from(value: Flags) -> Self {
         WordU::from(match value {
-            Flags::EQ => 0b0000_0000_0000_0001,
-            Flags::GT => 0b0000_0000_0000_0010,
-            Flags::LT => 0b0000_0000_0000_0100,
-            Flags::OF => 0b0000_0000_0000_1000,
-            Flags::ZF => 0b0000_0000_0001_0000,
+            // Byte 1
+            Flags::EQ => 0b0000_0000__0000_0001,
+            Flags::GT => 0b0000_0000__0000_0010,
+            Flags::LT => 0b0000_0000__0000_0100,
+            Flags::OF => 0b0000_0000__0000_1000,
+            Flags::ZF => 0b0000_0000__0001_0000,
+            // Byte 2
+            Flags::AS => 0b0000_0001__0000_0000,
+            Flags::BS => 0b0000_0010__0000_0000,
+            Flags::CS => 0b0000_0100__0000_0000,
+            Flags::DS => 0b0000_1000__0000_0000,
+        })
+    }
+}
+impl TryFrom<u16> for Flags {
+    type Error = ();
+
+    fn try_from(value: u16) -> Result<Self, Self::Error> {
+        Ok(match value {
+            // Byte 1
+            0b0000_0000__0000_0001 => Flags::EQ,
+            0b0000_0000__0000_0010 => Flags::GT,
+            0b0000_0000__0000_0100 => Flags::LT,
+            0b0000_0000__0000_1000 => Flags::OF,
+            0b0000_0000__0001_0000 => Flags::ZF,
+            // Byte 2
+            0b0000_0001__0000_0000 => Flags::AS,
+            0b0000_0010__0000_0000 => Flags::BS,
+            0b0000_0100__0000_0000 => Flags::CS,
+            0b0000_1000__0000_0000 => Flags::DS,
+
+            _ => Err(())?
         })
     }
 }
@@ -407,5 +454,12 @@ impl core::ops::BitAnd<Flags> for WordU {
 
     fn bitand(self, rhs: Flags) -> Self::Output {
         self & WordU::from(rhs)
+    }
+}
+impl core::ops::Shl<u16> for Flags {
+    type Output = Flags;
+
+    fn shl(self, rhs: u16) -> Self::Output {
+        (u16::from(WordU::from(self)) << rhs).try_into().unwrap()
     }
 }

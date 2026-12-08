@@ -1,12 +1,14 @@
-_good:
-    HLT
-_bad:
-    JMP _bad
-
 _start:
-    MOV +%ax -85
-    ADD +%ax 5
-    CMP +%ax -80
+    MOV +%ax -32
+    ADD +%ax +21
+    CMP +%ax -11
+    JNE _fail
 
-    JE _good
-    JMP _bad
+    ADD +%ax +58
+    CMP +%ax +47
+    JNE _fail
+
+    HLT
+
+_fail:
+    JMP _fail

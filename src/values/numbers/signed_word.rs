@@ -29,10 +29,15 @@ impl Word {
         Self (low, high)
     }
 
+    pub fn from_raw(word: super::unsigned_word::Word) -> Self {
+        Self::new(word.low(), word.high())
+    }
+
     /// Gets the sign
     pub fn sign(self) -> bool { (self.1 & 0x80) != 0 }
 
-    fn raw(self) -> u16 { ((self.high() as u16) << 8) + self.low() as u16 }
+    /// Gets the raw underlying byte value
+    pub fn raw(self) -> u16 { ((self.high() as u16) << 8) + self.low() as u16 }
 }
 impl From<i16> for Word {
     fn from(value: i16) -> Self {

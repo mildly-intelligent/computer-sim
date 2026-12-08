@@ -139,47 +139,83 @@ impl Cpu {
     pub fn unset_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) & !flag)) }
 
     fn ADD(&mut self, Args2(a,b): Args2) -> Status {
-        let a = match a {
-            Value::Reg(index) => index,
+        let (a, signed) = match a {
+            Value::Reg(index) => (index, false),
+            Value::RegI(index) => (index, true),
             other => return Fail(RuntimeError::TypeError(other)),
         };
-        let a_val = self.get_reg(a);
-        let b = match b {
-            Value::Reg(reg) => self.get_reg(reg),
-            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm,
-            other => return Fail(RuntimeError::TypeError(other)),
-        };
+        if signed {
+            let a_val = WordI::from_raw(self.get_reg(a));
+            let b = match b {
+                Value::RegI(reg) => WordI::from_raw(self.get_reg(reg)),
+                Value::Addr(adr) => WordI::from_raw(self.ram.get_word(adr.into()).into()),
+                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::ImmI(imm) => imm,
+                other => return Fail(RuntimeError::TypeError(other)),
+            };
 
-        let result = u16::from(a_val) as u32 + u16::from(b) as u32;
+            let result = i16::from(a_val) as i32 + i16::from(b) as i32;
 
-        if result > u16::MAX.into() {
-            self.set_flag(Flags::OF);
-            self.set_reg(a, ((result % u32::MAX) as u16).into());
+            if result > i16::MAX.into() {
+                self.set_flag(Flags::OF);
+                self.set_reg(a, WordI::from((result % (i16::MAX as i32)) as i16).raw().into());
+            } else if result < i16::MIN.into() {
+                self.set_flag(Flags::OF);
+                self.set_reg(a, WordI::from(-(-result % -(i16::MIN as i32)) as i16).raw().into());
+            } else {
+                self.set_reg(a, (a_val + b).raw().into());
+            }
         } else {
-            self.set_reg(a, a_val + b);
+            let a_val = self.get_reg(a);
+            let b = match b {
+                Value::Reg(reg) => self.get_reg(reg),
+                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Imm(imm) => imm,
+                other => return Fail(RuntimeError::TypeError(other)),
+            };
+
+            let result = u16::from(a_val) as u32 + u16::from(b) as u32;
+
+            if result > u16::MAX.into() {
+                self.set_flag(Flags::OF);
+                self.set_reg(a, ((result % (u16::MAX as u32)) as u16).into());
+            } else {
+                self.set_reg(a, a_val + b);
+            }
         }
 
         Pass
     }
     fn CMP(&mut self, Args2(a, b): Args2) -> Status {
-        let a = match a {
-            Value::Reg(reg)  => self.get_reg(reg),
-            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm,
+        let (a, signed) = match a {
+            Value::Reg(reg)  => (self.get_reg(reg), false),
+            Value::Addr(adr) => (self.ram.get_word(adr.into()).into(), false),
+            Value::RegAddr(reg) => (self.ram.get_word(self.get_reg(reg).into()).into(), false),
+            Value::Imm(imm) => (imm, false),
+            Value::RegI(index) => (self.get_reg(index), true),
+            Value::ImmI(imm) => (imm.raw().into(), true),
             other => return Fail(RuntimeError::TypeError(other)),
         };
-        let b = match b {
-            Value::Reg(reg)  => self.get_reg(reg),
-            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm,
-            other => return Fail(RuntimeError::TypeError(other)),
+        let (a, b) = if signed {
+            let b = match b {
+                Value::RegI(reg)  => WordI::from_raw(self.get_reg(reg)),
+                Value::Addr(adr) => WordI::from_raw(self.ram.get_word(adr.into()).into()),
+                Value::RegAddr(reg) => WordI::from_raw(self.ram.get_word(self.get_reg(reg).into()).into()),
+                Value::ImmI(imm) => imm,
+                other => return Fail(RuntimeError::TypeError(other)),
+            };
+            (i16::from(WordI::from_raw(a)) as i32, i16::from(b) as i32)
+        } else {
+            let b = match b {
+                Value::Reg(reg)  => self.get_reg(reg),
+                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Imm(imm) => imm,
+                other => return Fail(RuntimeError::TypeError(other)),
+            };
+            (u16::from(a) as i32, u16::from(b) as i32)
         };
-
-        
 
         if a == b { self.set_flag(Flags::EQ); }
         else if a > b { self.set_flag(Flags::GT); }
@@ -193,24 +229,6 @@ impl Cpu {
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(a, self.get_reg(a) - 1);
-
-        Pass
-    }
-    fn DIV(&mut self, Args2(a,b): Args2) -> Status {
-        let a = match a {
-            Value::Reg(index) => index,
-            other => return Fail(RuntimeError::TypeError(other)),
-        };
-        let a_val = self.get_reg(a);
-        let b = match b {
-            Value::Reg(reg) => self.get_reg(reg),
-            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm,
-            other => return Fail(RuntimeError::TypeError(other)),
-        };
-
-        self.set_reg(a, a_val + b);
 
         Pass
     }
@@ -244,6 +262,20 @@ impl Cpu {
     }
     fn JE(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::EQ) { return Pass }
+        self.unset_flag(Flags::EQ);
+        
+
+        let ip = match a {
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
+        };
+        self.set_reg(IP, ip);
+
+        Pass
+    }
+    fn JNE(&mut self, Args1(a): Args1) -> Status {
+        if (self.get_flag(Flags::EQ)) { return Pass }
         self.unset_flag(Flags::EQ);
         
 
@@ -311,41 +343,35 @@ impl Cpu {
     fn MOV(&mut self, Args2(a, b): Args2) -> Status {
         match a {
             Value::Reg(regA) => {
+                self.unset_flag(Flags::RS << regA as u16);
                 match b {
                     Value::Reg(regB) => self.set_reg(regA, self.get_reg(regB)),
                     Value::Imm(imm) => self.set_reg(regA, imm.into()),
+                    Value::Addr(addr) => self.set_reg(regA, self.ram.get_word(addr.into()).into()),
                     other => return Fail(RuntimeError::TypeError(other)),
                 }
-                
             },
-            Value::Addr(adr) => {
+            Value::RegI(regA) => {
+                self.set_flag(Flags::RS << regA as u16);
                 match b {
-                    Value::Reg(regB) => self.ram.store_word(adr.into(), self.get_reg(regB).into()),
-                    Value::Imm(imm) => self.ram.store_word(adr.into(), imm.into()),
+                    Value::RegI(regB) => self.set_reg(regA, self.get_reg(regB)),
+                    Value::ImmI(imm) => self.set_reg(regA, imm.raw().into()),
+                    Value::Addr(addr) => self.set_reg(regA, self.ram.get_word(addr.into()).into()),
+                    other => return Fail(RuntimeError::TypeError(other)),
+                }
+            }
+            Value::Addr(addr) => {
+                match b {
+                    Value::Reg(regB)   => self.ram.store_word(addr.into(), self.get_reg(regB).into()),
+                    Value::RegI(regB)  => self.ram.store_word(addr.into(), self.get_reg(regB)),
+                    Value::Imm(imm)  => self.ram.store_word(addr.into(), imm.into()),
+                    Value::ImmI(imm) => self.ram.store_word(addr.into(), imm.raw().into()),
                     other => return Fail(RuntimeError::TypeError(other)),
                 }
             },
             other => return Fail(RuntimeError::TypeError(other)),
         }
 
-        Pass
-    }
-    fn MUL(&mut self, Args2(a,b): Args2) -> Status {
-        let a = match a {
-            Value::Reg(index) => index,
-            other => return Fail(RuntimeError::TypeError(other)),
-        };
-        let a_val = self.get_reg(a);
-        let b = match b {
-            Value::Reg(reg) => self.get_reg(reg),
-            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm,
-            other => return Fail(RuntimeError::TypeError(other)),
-        };
-
-        self.set_reg(a, a_val + b);
-        
         Pass
     }
     // pub fn NEG(&mut self) {todo!()}
@@ -395,20 +421,51 @@ impl Cpu {
         Pass
     }
     fn SUB(&mut self, Args2(a,b): Args2) -> Status {
-        let a = match a {
-            Value::Reg(index) => index,
+        let (a, signed) = match a {
+            Value::Reg(index) => (index, false),
+            Value::RegI(index) => (index, true),
             other => return Fail(RuntimeError::TypeError(other)),
         };
-        let a_val = self.get_reg(a);
-        let b = match b {
-            Value::Reg(reg) => self.get_reg(reg),
-            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm,
-            other => return Fail(RuntimeError::TypeError(other)),
-        };
+        if signed {
+            let a_val = WordI::from_raw(self.get_reg(a));
+            let b = match b {
+                Value::RegI(reg) => WordI::from_raw(self.get_reg(reg)),
+                Value::Addr(adr) => WordI::from_raw(self.ram.get_word(adr.into()).into()),
+                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::ImmI(imm) => imm,
+                other => return Fail(RuntimeError::TypeError(other)),
+            };
 
-        self.set_reg(a, a_val + b);
+            let result = i16::from(a_val) as i32 - i16::from(b) as i32;
+
+            if result > i16::MAX.into() {
+                self.set_flag(Flags::OF);
+                self.set_reg(a, WordI::from((result % (i16::MAX as i32)) as i16).raw().into());
+            } else if result < i16::MIN.into() {
+                self.set_flag(Flags::OF);
+                self.set_reg(a, WordI::from(-(-result % -(i16::MIN as i32)) as i16).raw().into());
+            } else {
+                self.set_reg(a, (a_val - b).raw().into());
+            }
+        } else {
+            let a_val = self.get_reg(a);
+            let b = match b {
+                Value::Reg(reg) => self.get_reg(reg),
+                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Imm(imm) => imm,
+                other => return Fail(RuntimeError::TypeError(other)),
+            };
+
+            let result = u16::from(a_val) as u32 - u16::from(b) as u32;
+
+            if result > u16::MAX.into() {
+                self.set_flag(Flags::OF);
+                self.set_reg(a, ((result % (u16::MAX as u32)) as u16).into());
+            } else {
+                self.set_reg(a, a_val - b);
+            }
+        }
 
         Pass
     }
@@ -462,18 +519,19 @@ impl Cpu {
             Instruction::CMP =>  self.CMP(call.args.try_into().unwrap()),
             Instruction::ADD =>  self.ADD(call.args.try_into().unwrap()),
             Instruction::DEC =>  self.DEC(call.args.try_into().unwrap()),
-            Instruction::DIV =>  self.DIV(call.args.try_into().unwrap()),
+            // Instruction::DIV =>  self.DIV(call.args.try_into().unwrap()),
             Instruction::HLT =>  self.HLT(call.args.try_into().unwrap()),
             Instruction::INC =>  self.INC(call.args.try_into().unwrap()),
             Instruction::INT =>  self.INT(call.args.try_into().unwrap()),
             Instruction::JMP =>  self.JMP(call.args.try_into().unwrap()),
-            Instruction::JE =>  self.JE(call.args.try_into().unwrap()),
+            Instruction::JE =>   self.JE(call.args.try_into().unwrap()),
+            Instruction::JNE =>   self.JNE(call.args.try_into().unwrap()),
             Instruction::JL =>   self.JL(call.args.try_into().unwrap()),
             Instruction::JG =>   self.JG(call.args.try_into().unwrap()),
             Instruction::JO =>   self.JO(call.args.try_into().unwrap()),
             Instruction::JZ =>   self.JZ(call.args.try_into().unwrap()),
             Instruction::MOV =>  self.MOV(call.args.try_into().unwrap()),
-            Instruction::MUL =>  self.MUL(call.args.try_into().unwrap()),
+            // Instruction::MUL =>  self.MUL(call.args.try_into().unwrap()),
             Instruction::NOP =>  self.NOP(call.args.try_into().unwrap()),
             Instruction::POP =>  self.POP(call.args.try_into().unwrap()),
             Instruction::PUSH => self.PUSH(call.args.try_into().unwrap()),

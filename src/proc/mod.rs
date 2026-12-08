@@ -146,15 +146,16 @@ pub enum Instruction {
     DEC =  0x04,
     POP =  0x03,
     ADD =  0x0A,
-    DIV =  0x0C,
+    // DIV =  0x0C,
     INT =  0x15,
     JMP =  0x14,
-    JE =  0x16,
-    JL =  0x17,
-    JG =  0x18,
-    JO =  0x1A,
-    JZ =  0x1C,
-    MUL =  0x0D,
+    JE =   0x16,
+    JNE =  0x1D,
+    JL =   0x17,
+    JG =   0x18,
+    JO =   0x1A,
+    JZ =   0x1C,
+    // MUL =  0x0D,
     PUSH = 0x10,
     SUB =  0x11,
     REM =  0x1B,
@@ -177,14 +178,15 @@ impl Instruction {
             Self::POP   |
             Self::INT   |
             Self::JMP   |
-            Self::JE   |
-            Self::JL   |
-            Self::JG   |
-            Self::JO   |
-            Self::JZ   |
+            Self::JE    |
+            Self::JNE   |
+            Self::JL    |
+            Self::JG    |
+            Self::JO    |
+            Self::JZ    |
             Self::PUSH => 1,
-            Self::DIV   |
-            Self::MUL   |
+            // Self::DIV   |
+            // Self::MUL   |
             Self::ADD   |
             Self::SUB   |
             Self::REM   |
@@ -198,18 +200,19 @@ impl Display for Instruction {
         let instruction = match self {
             Self::ADD => "ADD",
             Self::DEC => "DEC",
-            Self::DIV => "DIV",
+            // Self::DIV => "DIV",
             Self::HLT => "HLT",
             Self::INC => "INC",
             Self::INT => "INT",
             Self::JMP => "JMP",
             Self::JE => "JE",
+            Self::JNE => "JNE",
             Self::JL => "JL",
             Self::JG => "JG",
             Self::JO => "JO",
             Self::JZ => "JZ",
             Self::MOV => "MOV",
-            Self::MUL => "MUL",
+            // Self::MUL => "MUL",
             Self::NOP => "NOP",
             Self::POP => "POP",
             Self::PUSH => "PUSH",
@@ -231,12 +234,12 @@ impl TryFrom<u8> for Instruction {
             0x00 => Ok(Self::NOP),
             0x03 => Ok(Self::POP),
             0x0A => Ok(Self::ADD),
-            0x0C => Ok(Self::DIV),
+            // 0x0C => Ok(Self::DIV),
             0x14 => Ok(Self::JMP),
             0x16 => Ok(Self::JE),
             0x17 => Ok(Self::JL),
             0x18 => Ok(Self::JG),
-            0x0D => Ok(Self::MUL),
+            // 0x0D => Ok(Self::MUL),
             0x10 => Ok(Self::PUSH),
             0x11 => Ok(Self::SUB),
             0x13 => Ok(Self::MOV),
@@ -245,6 +248,7 @@ impl TryFrom<u8> for Instruction {
             0x1A => Ok(Self::JO),
             0x1B => Ok(Self::REM),
             0x1C => Ok(Self::JZ),
+            0x1D => Ok(Self::JNE),
             _ => Err(RuntimeError::UnknownOpCode(value))
         }
     }
@@ -260,15 +264,16 @@ impl TryFrom<String> for Instruction {
             "NOP" => Ok(Self::NOP),
             "POP" => Ok(Self::POP),
             "ADD" => Ok(Self::ADD),
-            "DIV" => Ok(Self::DIV),
+            // "DIV" => Ok(Self::DIV),
             "INT" => Ok(Self::INT),
             "JMP" => Ok(Self::JMP),
             "JE" => Ok(Self::JE),
+            "JNE" => Ok(Self::JNE),
             "JL" => Ok(Self::JL),
             "JG" => Ok(Self::JG),
             "JO" => Ok(Self::JO),
             "JZ" => Ok(Self::JZ),
-            "MUL" => Ok(Self::MUL),
+            // "MUL" => Ok(Self::MUL),
             "PUSH" => Ok(Self::PUSH),
             "SUB" => Ok(Self::SUB),
             "REM" => Ok(Self::REM),
