@@ -109,7 +109,7 @@ pub enum Arg {
     RegAddr(u8),
     Imm(WordU),
     ImmI(WordI),
-    Lbl(u8),
+    Lbl(u64),
 }
 impl Arg {
     /// Returns `true` if the arg is [Arg::None].
@@ -163,16 +163,7 @@ impl Display for Arg {
                 6 => write!(f, "%flags"),
                 _ => panic!("Invalid register")
             },
-            Self::RegI(val) => match val {
-                0 => write!(f, "%ax"),
-                1 => write!(f, "%bx"),
-                2 => write!(f, "%cx"),
-                3 => write!(f, "%dx"),
-                4 => write!(f, "%sp"),
-                5 => write!(f, "%ip"),
-                6 => write!(f, "%flags"),
-                _ => panic!("Invalid register")
-            },
+            Self::RegI(val) => write!(f, "+{}", Self::Reg(*val)),
             Self::Addr(val) => write!(f, "$0x{val:02X}"),
             Self::RegAddr(val) => write!(f, "${}", Self::Reg(*val)),
             Self::Imm(val) => write!(f, "{val}"),

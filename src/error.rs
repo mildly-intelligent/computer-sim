@@ -12,6 +12,9 @@ pub enum AssemblerError {
     NotAnOperand(crate::proc::assembler::Token),
     NotAnInstruction(crate::proc::assembler::Token),
     LabelDoesNotExist(String),
+    CannotUseStart,
+    StartNotFound,
+    MissingFirstArgument
 }
 impl std::fmt::Display for AssemblerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -26,6 +29,9 @@ impl std::fmt::Display for AssemblerError {
             Self::NotAnOperand(token) => write!(f, "Token of type '{token:#?}' is not an operand"),
             Self::NotAnInstruction(token) => write!(f, "Token of type '{token:#?}' is not an instruction"),
             Self::LabelDoesNotExist(lbl) => write!(f, "The label '_{lbl}' does not exist"),
+            Self::CannotUseStart => write!(f, "The label '_start' is a reserved label"),
+            Self::StartNotFound => write!(f, "Cannot find the '_start' label, this is required to run the program"),
+            Self::MissingFirstArgument => write!(f, "The first argument is None, but the second argument in the pair has value"),
         }
     }
 }

@@ -169,6 +169,3 @@ impl super::WordTrait for Word {
     /// Get the high byte
     fn high(self) -> u8 { self.1 }
 }
-impl super::WordRaw for Word {
-    type Inner = i16;
-}

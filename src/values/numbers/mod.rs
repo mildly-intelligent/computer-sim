@@ -1,5 +1,3 @@
-use std::ops;
-
 pub mod signed_word;
 pub mod unsigned_word;
 
@@ -10,19 +8,6 @@ pub trait WordTrait
 {
     fn low(self) -> u8;
     fn high(self) -> u8;
-}
-trait WordRaw:
-  Sized
-  + PartialEq + PartialEq<Self::Inner> + Eq
-  + PartialOrd + PartialOrd<Self::Inner> + Ord
-  + ops::Add + ops::Add<Self::Inner>
-  + ops::Sub + ops::Sub<Self::Inner>
-  + ops::Mul + ops::Mul<Self::Inner>
-  + ops::Div + ops::Div<Self::Inner>
-  + ops::Rem + ops::Rem<Self::Inner>
-  + From<Self::Inner>
-{
-    type Inner: num::Integer + From<Self>;
 }
 
 pub use unsigned_word::Word as WordU;

@@ -35,9 +35,9 @@ pub enum Token {
     /// Use value of register as address in memory
     RegisterAddress(u8),
     /// Line that creates a new [Token::Label]
-    NewLabel(u8),
+    NewLabel(u64),
     /// Pointer to a line in the code
-    Label(u8),
+    Label(u64),
     /// Unprocessed word in the asm
     Word(String),
     /// See [UnqualifiedToken]
@@ -160,14 +160,16 @@ impl TryFrom<UnqualifiedToken> for Token {
                 }
             },
             UnqualifiedToken::NewLabel(lbl) => {
+                if lbl == "start" { return Ok(Self::NewLabel(0x0000000000000000)) }
                 let mut hasher = DefaultHasher::new();
                 lbl.hash(&mut hasher);
-                Ok(Self::NewLabel((hasher.finish() & 0x000000FF) as u8))
+                Ok(Self::NewLabel(hasher.finish()))
             },
             UnqualifiedToken::Label(lbl) => {
+                if lbl == "start" { Err(AssemblerError::CannotUseStart)? }
                 let mut hasher = DefaultHasher::new();
                 lbl.hash(&mut hasher);
-                Ok(Self::Label((hasher.finish() & 0x000000FF) as u8))
+                Ok(Self::Label(hasher.finish()))
             },
         }?;
 

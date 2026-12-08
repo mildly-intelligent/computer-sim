@@ -139,6 +139,3 @@ impl super::WordTrait for Word {
     fn low(self) -> u8 { self.0 }
     fn high(self) -> u8 { self.1 }
 }
-impl super::WordRaw for Word {
-    type Inner = u16;
-}

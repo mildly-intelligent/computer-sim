@@ -17,9 +17,9 @@ impl _Args {
     /// use computer::{prelude::*, proc::_Args};
     /// _Args::try_new(Arg::None, Arg::Imm(0.into())).unwrap();
     /// ```
-    pub fn try_new(arg1: Arg, arg2: Arg) -> Result<Self, ()> {
+    pub fn try_new(arg1: Arg, arg2: Arg) -> Result<Self, AssemblerError> {
         if arg1.is_none() && arg2.is_some() {
-            Err(())
+            Err(AssemblerError::MissingFirstArgument)
         } else {
             Ok(Self(arg1, arg2))
         }
@@ -141,7 +141,7 @@ impl TryInto<Args2> for _Args {
 #[derive(Debug, PartialEq, Clone)]
 pub enum Instruction {
     NOP =  0x00,
-    HLT =  0x01,
+    HLT =  0xFF,
     INC =  0x02,
     DEC =  0x04,
     POP =  0x03,
@@ -226,7 +226,7 @@ impl TryFrom<u8> for Instruction {
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         match value {
             0x04 => Ok(Self::DEC),
-            0x01 => Ok(Self::HLT),
+            0xFF => Ok(Self::HLT),
             0x02 => Ok(Self::INC),
             0x00 => Ok(Self::NOP),
             0x03 => Ok(Self::POP),
@@ -289,7 +289,7 @@ pub struct InstructionCall {
 }
 impl InstructionCall {
     /// Tries to create a new call, will return [Err] under the same conditions as [Args::try_new]
-    pub fn try_new(instruction: Instruction, arg1: Arg, arg2: Arg) -> Result<Self, ()> {
+    pub fn try_new(instruction: Instruction, arg1: Arg, arg2: Arg) -> Result<Self, AssemblerError> {
         Ok(Self {
             instruction,
             args: _Args::try_new(arg1, arg2)?,

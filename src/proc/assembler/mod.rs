@@ -4,7 +4,7 @@ mod tokenize;
 #[cfg(test)]
 mod test;
 
-use crate::internal_prelude::*;
+use crate::{internal_prelude::*, proc::InstructionCall};
 pub use tokenize::Token;
 use crate::proc::InstructionCall as IC;
 
@@ -16,7 +16,7 @@ enum Line {
     /// Instruction call
     Call(IC),
     /// Label creation
-    Label(u8),
+    Label(u64),
     /// Comment
     Comment,
     /// Blank line
@@ -84,25 +84,29 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
 /// Second pass of the assembler.
 /// 
 /// Gets a table of label hashes and positions
-fn assemble_pass2(lines: Vec<Line>) -> (HashMap<u8, u16>, Vec<Line>) {
+fn assemble_pass2(lines: Vec<Line>) -> Result<(HashMap<u64, u16>, Vec<Line>), AssemblerError> {
     let mut labels = HashMap::new();
 
     let mut ip = 0;
     for line in &lines {
         match line {
             Line::Call(call) => { ip += call.get_size() as u16; },
-            Line::Label(lbl) => { labels.insert(*lbl, ip); },
+            Line::Label(lbl) => { labels.insert(*lbl, ip+4); }, // Add 4 to account for the `JMP _start` line
             _ => (),
         }
     }
 
-    (labels, lines)
+    if !labels.contains_key(&0x00000000) { Err(AssemblerError::StartNotFound)? }
+    let mut lines = std::collections::VecDeque::from(lines);
+    lines.push_front(Line::Call(InstructionCall::try_new(super::Instruction::JMP, Arg::Lbl(0x00000000), Arg::None)?));
+
+    Ok((labels, lines.into()))
 }
 
 /// Third pass of the assembler
 /// 
 /// Qualifies [Arg::Lbl]s their actual position as [Arg::Imm] and converts to bytes.
-fn assemble_pass3((labels, lines): (HashMap<u8, u16>, Vec<Line>)) -> Result<Vec<u8>, AssemblerError> {
+fn assemble_pass3((labels, lines): (HashMap<u64, u16>, Vec<Line>)) -> Result<Vec<u8>, AssemblerError> {
     let mut bytes = Vec::new();
     
     for line in lines {
@@ -124,7 +128,7 @@ fn assemble_pass3((labels, lines): (HashMap<u8, u16>, Vec<Line>)) -> Result<Vec<
 pub fn assemble(asm: String) -> Result<Vec<u8>, AssemblerError> {
     let tokens = tokenize::tokenize(asm)?;
     let pass1 = assemble_pass1(tokens)?;
-    let pass2 = assemble_pass2(pass1);
+    let pass2 = assemble_pass2(pass1)?;
     let pass3 = assemble_pass3(pass2)?;
 
     Ok(pass3)
