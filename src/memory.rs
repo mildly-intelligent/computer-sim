@@ -10,7 +10,8 @@ pub const SIZE: usize = 2usize.pow(16);
 /// Memory has three sections:
 /// - $0x0000-$0x7FFF - Main memory
 /// - $0x8000-$0xB999 - Stack memory
-/// - $0xC000-$0xFFFF - Program memory
+/// - $0xC000-$0xCFFF - Call Stack
+/// - $0xD000-$0xFFFF - Program memory
 pub struct Ram(pub [u8; SIZE]);
 impl Ram {
     /// Gets the byte at `addr`
@@ -101,7 +102,7 @@ impl Ram {
     }
 
     fn store_program_raw(&mut self, prog: Vec<u8>) {
-        self.store_bytes(0xC000, prog);
+        self.store_bytes(0xD000, prog);
     }
 
     /// Assembles and loads an asm script into the program ROM. See [crate::proc::assembler::assemble]
@@ -123,10 +124,16 @@ impl Ram {
             data: self.0[0x8000..0xC000].try_into().unwrap(),
         }
     }
-    fn get_program_mem(&self) -> Chunk<0x4000> {
+    fn get_call_stack_mem(&self) -> Chunk<0x1000> {
+        Chunk {
+            name: String::from("stack"),
+            data: self.0[0xC000..0xD000].try_into().unwrap(),
+        }
+    }
+    fn get_program_mem(&self) -> Chunk<0x3000> {
         Chunk {
             name: String::from("program"),
-            data: self.0[0xC000..0x10000].try_into().unwrap(),
+            data: self.0[0xD000..0x10000].try_into().unwrap(),
         }
     }
 }
@@ -141,9 +148,11 @@ impl Display for Ram {
         let pad_main = if main.is_empty() { "" } else { "\n\n" };
         let stack = self.get_stack_mem();
         let pad_stack = if stack.is_empty() { "" } else { "\n\n" };
+        let call_stack = self.get_call_stack_mem();
+        let pad_call_stack = if call_stack.is_empty() { "" } else { "\n\n" };
         let prog = self.get_program_mem();
 
-        writeln!(f, "{main}{pad_main}{stack:04X}{pad_stack}{prog:#02X}")
+        writeln!(f, "{main}{pad_main}{stack:04X}{pad_stack}{call_stack:04X}{pad_call_stack}{prog:#02X}")
     }
 }
 impl UpperHex for Ram {
@@ -155,6 +164,10 @@ impl UpperHex for Ram {
         let stack_mem = self.get_stack_mem();
         fmt::UpperHex::fmt(&stack_mem, f)?;
         if !stack_mem.is_empty() { write!(f, "\n\n")? }
+
+        let call_stack_mem = self.get_call_stack_mem();
+        fmt::UpperHex::fmt(&call_stack_mem, f)?;
+        if !call_stack_mem.is_empty() { write!(f, "\n\n")? }
         
         fmt::UpperHex::fmt(&self.get_program_mem(), f)?;
 
@@ -326,10 +339,42 @@ impl Register {
     pub fn get(self) -> WordU {
         WordU::new(self.low, self.high)
     }
+
+    pub fn get_signed(self) -> WordI {
+        WordI::new(self.low, self.high)
+    }
 }
 impl std::fmt::Display for Register {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "0x{:02X}{:02X}", self.low, self.high)
+        if f.alternate() {
+            write!(f, "{}", self.get_signed())
+        } else {
+            write!(f, "{}", self.get())
+        }
+    }
+}
+impl std::fmt::UpperHex for Register {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if f.alternate() {
+            let val = self.get_signed();
+            let sign = val.sign();
+            let magnitude: WordI = i16::from(val).unsigned_abs().into();
+            write!(f, "{}0x{:02X}{:02X}", if sign { "-" } else { "" }, magnitude.high(), magnitude.low())
+        } else {
+            write!(f, "0x{:02X}{:02X}", self.high, self.low)
+        }
+    }
+}
+impl std::fmt::Binary for Register {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if f.alternate() {
+            let val = self.get_signed();
+            let sign = val.sign();
+            let magnitude: WordI = i16::from(val).unsigned_abs().into();
+            write!(f, "{}0b{:08b}_{:08b}", if sign { "-" } else { "" }, magnitude.high(), magnitude.low())
+        } else {
+            write!(f, "0b{:08b}_{:08b}", self.high, self.low)
+        }
     }
 }
 impl Default for Register {

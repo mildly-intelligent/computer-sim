@@ -473,7 +473,7 @@ impl Cpu {
     /// Reads a single byte from the program ROM and advances the ip
     fn read_program_rom(&mut self) -> Result<u8, RuntimeError> {
         if self.ip.get() >= 0x4000 { Err(RuntimeError::InstructionOverflow)? }
-        let addr = (self.ip + 0xC000).into();
+        let addr = (self.ip + 0xD000).into();
         let out = self.ram.get(addr);
         self.ip += 1;
         Ok(out)
@@ -509,7 +509,7 @@ impl Cpu {
             args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
         
-        #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xC000);
+        #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xD000);
 
         Ok(call)
     }
@@ -581,15 +581,14 @@ impl Display for Cpu {
         let ram = ram.trim();
 
         write!(f, "\x1b[1m===BEGIN REGISTERS===\x1b[0m
-    %ax: {}
-    %bx: {}
-    %cx: {}
-    %dx: {}
+    %ax: {:X}
+    %bx: {:X}
+    %cx: {:X}
+    %dx: {:X}
     %sp: {}
     %ip: {}
-    %flags: {}
+    %flags: {:b}
 \x1b[1m===END REGISTERS===\x1b[0m
-
 
 \x1b[1m===START RAM===\x1b[0m
     {ram}
