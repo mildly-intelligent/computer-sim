@@ -9,11 +9,6 @@ impl Word {
     pub fn new(low: u8, high: u8) -> Self {
         Self (low, high)
     }
-
-    /// Get the low byte
-    pub fn low(self) -> u8 { self.0 }
-    /// Get the high byte
-    pub fn high(self) -> u8 { self.1 }
 }
 impl From<u16> for Word {
     fn from(value: u16) -> Self {
@@ -140,6 +135,10 @@ impl UpperHex for Word {
     }
 }
 
-impl super::Word for Word {
+impl super::WordTrait for Word {
+    fn low(self) -> u8 { self.0 }
+    fn high(self) -> u8 { self.1 }
+}
+impl super::WordRaw for Word {
     type Inner = u16;
 }

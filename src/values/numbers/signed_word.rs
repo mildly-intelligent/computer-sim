@@ -1,5 +1,7 @@
 use std::fmt::{Display, UpperHex};
 
+use crate::values::WordTrait as WordTrait;
+
 fn as_twos_comp(v: i16) -> u16 {
     let sign = v.signum() == -1;
     let mag = v.unsigned_abs();
@@ -29,10 +31,6 @@ impl Word {
 
     /// Gets the sign
     pub fn sign(self) -> bool { (self.1 & 0x80) != 0 }
-    /// Get the low byte
-    pub fn low(self) -> u8 { self.0 }
-    /// Get the high byte
-    pub fn high(self) -> u8 { self.1 }
 
     fn raw(self) -> u16 { ((self.high() as u16) << 8) + self.low() as u16 }
 }
@@ -152,11 +150,25 @@ impl std::ops::BitAnd<i16> for Word {
 
 impl Display for Word {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", i16::from(*self))
+        let magnitude = i16::from(*self).unsigned_abs();
+        let sign = self.sign();
+        write!(f, "{}{magnitude}", if sign { '-' } else { '+' })
     }
 }
 impl UpperHex for Word {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:04X}", i16::from(*self))
+        let magnitude = i16::from(*self).unsigned_abs();
+        let sign = self.sign();
+        write!(f, "{}{magnitude:04X}", if sign { '-' } else { '+' })
     }
+}
+
+impl super::WordTrait for Word {
+    /// Get the low byte
+    fn low(self) -> u8 { self.0 }
+    /// Get the high byte
+    fn high(self) -> u8 { self.1 }
+}
+impl super::WordRaw for Word {
+    type Inner = i16;
 }

@@ -24,12 +24,16 @@ pub enum Token {
     Blank,
     /// Immediate value
     Immediate(WordU),
+    /// Immediate signed value
+    SignedImmediate(WordI),
     /// Address in memory
     Address(WordU),
     /// Cpu [register](crate::memory::Register)
     Register(u8),
+    /// Cpu [register](crate::memory::Register) accessed as an integer
+    SignedRegister(u8),
     /// Use value of register as address in memory
-    RegAddr(u8),
+    RegisterAddress(u8),
     /// Line that creates a new [Token::Label]
     NewLabel(u8),
     /// Pointer to a line in the code
@@ -55,9 +59,11 @@ impl Token {
             Self::Word(_)         |
             Self::Unqualified(_) => false,
             Self::Immediate(_)    |
+            Self::SignedImmediate(_)    |
             Self::Address(_)      |
             Self::Register(_)     |
-            Self::RegAddr(_)     |
+            Self::SignedRegister(_)     |
+            Self::RegisterAddress(_)     |
             Self::Label(_)       => true,
         }
     }
@@ -90,6 +96,25 @@ impl TryFrom<UnqualifiedToken> for Token {
                     }))?;
                 Ok(Token::Immediate(value.into()))
             },
+            UnqualifiedToken::SignedImmediate(imm) => {
+                let value = imm.parse::<i16>()
+                    .or_else(|a| Err(match a.kind() {
+                        std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow(imm),
+                        _ => AssemblerError::NumericParseError(imm),
+                    }))?;
+                Ok(Token::SignedImmediate(value.into()))
+            },
+            UnqualifiedToken::SignedImmediateHex(imm) => {
+                if !imm.chars().all(|a| char::is_ascii_hexdigit(&a)) {
+                    Err(AssemblerError::HexParseError("0x".to_owned() + &imm.clone()))?
+                }
+                let value = i16::from_str_radix(imm.as_str(), 16)
+                    .or_else(|a| Err(match a.kind() {
+                        std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow("0x".to_owned() + &imm),
+                        _ => AssemblerError::HexParseError("0x".to_owned() + &imm),
+                    }))?;
+                Ok(Token::SignedImmediate(value.into()))
+            },
             UnqualifiedToken::Address(adr) => {
                 if !adr.chars().all(|a| char::is_ascii_hexdigit(&a)) {
                     Err(AssemblerError::HexParseError("$0x".to_owned() + &adr.clone()))?
@@ -112,14 +137,25 @@ impl TryFrom<UnqualifiedToken> for Token {
                     _ => Err(AssemblerError::UnknownRegister(reg)),
                 }
             },
-            UnqualifiedToken::RegAddr(reg) => {
+            UnqualifiedToken::SignedRegister(reg) => {
                 match reg.as_str() {
-                    "ax" => Ok(Token::RegAddr(0)),
-                    "bx" => Ok(Token::RegAddr(1)),
-                    "cx" => Ok(Token::RegAddr(2)),
-                    "dx" => Ok(Token::RegAddr(3)),
-                    "sp" => Ok(Token::RegAddr(4)),
-                    "ip" => Ok(Token::RegAddr(5)),
+                    "ax" => Ok(Token::SignedRegister(0)),
+                    "bx" => Ok(Token::SignedRegister(1)),
+                    "cx" => Ok(Token::SignedRegister(2)),
+                    "dx" => Ok(Token::SignedRegister(3)),
+                    "sp" => Ok(Token::SignedRegister(4)),
+                    "ip" => Ok(Token::SignedRegister(5)),
+                    _ => Err(AssemblerError::UnknownRegister(reg)),
+                }
+            },
+            UnqualifiedToken::RegisterAddress(reg) => {
+                match reg.as_str() {
+                    "ax" => Ok(Token::RegisterAddress(0)),
+                    "bx" => Ok(Token::RegisterAddress(1)),
+                    "cx" => Ok(Token::RegisterAddress(2)),
+                    "dx" => Ok(Token::RegisterAddress(3)),
+                    "sp" => Ok(Token::RegisterAddress(4)),
+                    "ip" => Ok(Token::RegisterAddress(5)),
                     _ => Err(AssemblerError::UnknownRegister(reg)),
                 }
             },
@@ -154,12 +190,18 @@ pub(super) enum UnqualifiedToken {
     Immediate(String),
     /// Immediate value (hexadecimal)
     ImmediateHex(String),
+    /// Signed immediate value (decimal)
+    SignedImmediate(String),
+    /// Signed immediate value (hexadecimal)
+    SignedImmediateHex(String),
     /// See [Token::Address]
     Address(String),
     /// See [Token::Register]
     Register(String),
-    /// See [Token::RegAddr]
-    RegAddr(String),
+    /// See [Token::SignedRegister]
+    SignedRegister(String),
+    /// See [Token::RegisterAddress]
+    RegisterAddress(String),
     /// See [Token::NewLabel]
     NewLabel(String),
     /// See [Token::Label]
@@ -171,14 +213,21 @@ impl TryFrom<String> for UnqualifiedToken {
     fn try_from(value: String) -> Result<Self, Self::Error> {
         if value.starts_with('%') {
             Ok(Self::Register(value.strip_prefix('%').unwrap_or(&value).to_string()))
+        } else if value.starts_with("+%") {
+            Ok(Self::SignedRegister(value.strip_prefix("+%").unwrap_or(&value).to_string()))
         } else if value.starts_with("$0x") {
             Ok(Self::Address(value.strip_prefix("$0x").unwrap_or(&value).to_string()))
         } else if value.starts_with("$%") {
-            Ok(Self::RegAddr(value.strip_prefix("$%").unwrap_or(&value).to_string()))
+            Ok(Self::RegisterAddress(value.strip_prefix("$%").unwrap_or(&value).to_string()))
         } else if value.starts_with("0x") {
             Ok(Self::ImmediateHex(value.strip_prefix("0x").unwrap_or(&value).to_string()))
         } else if value.chars().all(char::is_numeric) {
             Ok(Self::Immediate(value))
+        } else if value.starts_with("+0x") || value.starts_with("-0x") {
+            let sign = value.chars().nth(0).unwrap().to_string();
+            Ok(Self::SignedImmediateHex(sign.clone() + value.strip_prefix(&(sign + "0x")).unwrap_or(&value)))
+        } else if (value.starts_with('+') || value.starts_with('-')) && value.strip_prefix(['-', '+']).unwrap().chars().all(char::is_numeric) {
+            Ok(Self::SignedImmediate(value))
         } else if value.starts_with('_') && value.ends_with(':') {
             Ok(Self::NewLabel(value.strip_circumfix('_', ':').unwrap_or(&value).to_string()))
         } else if value.starts_with('_') {

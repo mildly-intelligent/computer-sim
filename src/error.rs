@@ -1,3 +1,5 @@
+use crate::values::Value;
+
 #[derive(Debug, PartialEq)]
 pub enum AssemblerError {
     InvalidWord(String),
@@ -36,6 +38,7 @@ pub enum RuntimeError {
     WrongNumberArgs{expect: usize, got: usize},
     StackOverflow,
     InstructionOverflow,
+    TypeError(Value),
     Halt,
 }
 impl std::fmt::Display for RuntimeError {
@@ -46,6 +49,7 @@ impl std::fmt::Display for RuntimeError {
             Self::WrongNumberArgs { expect, got } => write!(f, "Expected '{expect}' args, got '{got}'"),
             Self::StackOverflow => write!(f, "Stack Overflow"),
             Self::InstructionOverflow => write!(f, "Instruction pointer Overflow"),
+            Self::TypeError(arg) => write!(f, "Argument type `{arg}` is not acceptable for this instruction"),
             Self::Halt => write!(f, "Program halted"),
         }
     }

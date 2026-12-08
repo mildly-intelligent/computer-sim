@@ -6,26 +6,32 @@ pub use numbers::*;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Value {
     Reg(u8),
-    Adr(WordU),
-    RegAdr(u8),
+    RegI(u8),
+    Addr(WordU),
+    RegAddr(u8),
     Imm(WordU),
+    ImmI(WordI),
 }
 impl Value {
     pub fn get_type(&self) -> u8 {
         match self {
-            Self::Reg(_) => 0b0001,
-            Self::Adr(_) => 0b0010,
-            Self::Imm(_) => 0b0011,
-            Self::RegAdr(_) => 0b0100,
+            Self::Reg(_)     => 0b0001,
+            Self::Addr(_)    => 0b0010,
+            Self::Imm(_)     => 0b0011,
+            Self::RegAddr(_) => 0b0100,
+            Self::ImmI(_)    => 0b0101,
+            Self::RegI(_)    => 0b0110,
         }
     }
 
     pub fn get_size(&self) -> usize {
         match self {
-            Self::RegAdr(_) |
-            Self::Reg(_) => 1,
-            Self::Adr(_)  |
-            Self::Imm(_) => 2,
+            Self::RegAddr(_) |
+            Self::RegI(_)    |
+            Self::Reg(_)    => 1,
+            Self::Addr(_)    |
+            Self::ImmI(_)    |
+            Self::Imm(_)    => 2,
         }
     }
 }
@@ -38,9 +44,31 @@ impl Into<WordU> for Value {
     fn into(self) -> WordU {
         match self {
             Self::Reg(index) => (index as u16).into(),
-            Self::Adr(word) => word,
-            Self::RegAdr(index) => (index as u16).into(),
+            Self::RegI(index) => (index as u16).into(),
+            Self::Addr(word) => word,
+            Self::RegAddr(index) => (index as u16).into(),
             Self::Imm(word) => word,
+            _ => todo!(),
+        }
+    }
+}
+impl Into<WordI> for Value {
+    fn into(self) -> WordI {
+        match self {
+            Self::ImmI(word) => word,
+            _ => todo!(),
+        }
+    }
+}
+impl Into<Word> for Value {
+    fn into(self) -> Word {
+        match self {
+            Value::Reg(byte)      |
+            Value::RegI(byte)     |
+            Value::RegAddr(byte) => Word::Byte(byte),
+            Value::Addr(word)   |
+            Value::Imm(word)   => Word::WordU(word),
+            Value::ImmI(word)  => Word::WordI(word),
         }
     }
 }
@@ -48,9 +76,11 @@ impl Into<Arg> for Value {
     fn into(self) -> Arg {
         match self {
             Self::Reg(val) => Arg::Reg(val),
-            Self::Adr(word) => Arg::Adr(word),
-            Self::RegAdr(val) => Arg::RegAdr(val),
+            Self::RegI(val) => Arg::RegI(val),
+            Self::Addr(word) => Arg::Addr(word),
+            Self::RegAddr(val) => Arg::RegAddr(val),
             Self::Imm(word) => Arg::Imm(word),
+            Self::ImmI(word) => Arg::ImmI(word),
         }
     }
 }
@@ -60,26 +90,25 @@ impl TryFrom<Arg> for Value {
     fn try_from(value: Arg) -> Result<Value, Self::Error> {
         Ok(match value {
             Arg::Reg(val) => Value::Reg(val),
-            Arg::Adr(word) => Value::Adr(word),
-            Arg::RegAdr(val) => Value::RegAdr(val),
+            Arg::RegI(val) => Value::RegI(val),
+            Arg::Addr(word) => Value::Addr(word),
+            Arg::RegAddr(val) => Value::RegAddr(val),
             Arg::Imm(word) => Value::Imm(word),
+            Arg::ImmI(word) => Value::ImmI(word),
             _ => Err(())?
         })
     }
-}
-pub enum ValueType {
-    Reg,
-    Adr,
-    Imm,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Arg {
     None,
     Reg(u8),
-    Adr(WordU),
-    RegAdr(u8),
+    RegI(u8),
+    Addr(WordU),
+    RegAddr(u8),
     Imm(WordU),
+    ImmI(WordI),
     Lbl(u8),
 }
 impl Arg {
@@ -97,6 +126,14 @@ impl Arg {
     pub fn get_size(&self) -> usize {
         Value::try_from(*self).and_then(|a| Ok(a.get_size())).unwrap_or(0)
     }
+
+    /// Returns true if the value is signed ([Self::RegI] will be false because it stores an unsigned index)
+    pub fn is_sized(&self) -> bool {
+        match self {
+            Self::ImmI(_) => true,
+            _ => false,
+        }
+    }
 }
 impl From<Option<Value>> for Arg {
     fn from(value: Option<Value>) -> Self {
@@ -104,9 +141,11 @@ impl From<Option<Value>> for Arg {
             None => Arg::None,
             Some(value) => match value {
                 Value::Reg(v) => Arg::Reg(v),
-                Value::Adr(word) => Arg::Adr(word),
-                Value::RegAdr(v) => Arg::RegAdr(v),
+                Value::RegI(v) => Arg::RegI(v),
+                Value::Addr(word) => Arg::Addr(word),
+                Value::RegAddr(v) => Arg::RegAddr(v),
                 Value::Imm(word) => Arg::Imm(word),
+                Value::ImmI(word) => Arg::ImmI(word),
             },
         }
     }
@@ -124,9 +163,20 @@ impl Display for Arg {
                 6 => write!(f, "%flags"),
                 _ => panic!("Invalid register")
             },
-            Self::Adr(val) => write!(f, "$0x{val:02X}"),
-            Self::RegAdr(val) => write!(f, "${}", Self::Reg(*val)),
+            Self::RegI(val) => match val {
+                0 => write!(f, "%ax"),
+                1 => write!(f, "%bx"),
+                2 => write!(f, "%cx"),
+                3 => write!(f, "%dx"),
+                4 => write!(f, "%sp"),
+                5 => write!(f, "%ip"),
+                6 => write!(f, "%flags"),
+                _ => panic!("Invalid register")
+            },
+            Self::Addr(val) => write!(f, "$0x{val:02X}"),
+            Self::RegAddr(val) => write!(f, "${}", Self::Reg(*val)),
             Self::Imm(val) => write!(f, "{val}"),
+            Self::ImmI(val) => write!(f, "{val}"),
             Self::Lbl(val) => write!(f, "_{val}"),
             Self::None => write!(f, "NUL"),
         }
@@ -218,8 +268,9 @@ impl From<crate::proc::_Args> for Args {
         }
     }
 }
-impl Into<(Option<WordU>, Option<WordU>)> for Args {
-    fn into(self) -> (Option<WordU>, Option<WordU>) {
+impl<A, B> Into<(Option<A>, Option<B>)> for Args
+where A: WordTrait + From<Value>, B: WordTrait + From<Value> {
+    fn into(self) -> (Option<A>, Option<B>) {
         (
             self.first().and_then(|a| Some(a.into())),
             self.second().and_then(|a| Some(a.into())),

@@ -50,18 +50,22 @@ impl _Args {
         let a: u8 = match &self.0 {
             Arg::None   => 0b0000,
             Arg::Reg(_) => 0b0001,
-            Arg::Adr(_) => 0b0010,
+            Arg::Addr(_) => 0b0010,
             Arg::Lbl(_)  |
             Arg::Imm(_) => 0b0011,
-            Arg::RegAdr(_) => 0b0100,
+            Arg::RegAddr(_) => 0b0100,
+            Arg::RegI(_) => 0b0101,
+            Arg::ImmI(_) => 0b0110,
         };
         let b: u8 = match &self.1 {
             Arg::None   => 0b0000,
             Arg::Reg(_) => 0b0001,
-            Arg::Adr(_) => 0b0010,
+            Arg::Addr(_) => 0b0010,
             Arg::Lbl(_)  |
             Arg::Imm(_) => 0b0011,
-            Arg::RegAdr(_) => 0b0100,
+            Arg::RegAddr(_) => 0b0100,
+            Arg::RegI(_) => 0b0101,
+            Arg::ImmI(_) => 0b0110,
         };
 
         (a << 4) + b
@@ -80,6 +84,8 @@ impl _Args {
             0b0100_0000  |
             0b0001_0000 => 1,
             0b0010_0000  |
+            0b0101_0000  |
+            0b0110_0000  |
             0b0011_0000 => 2,
             _ => unreachable!(),
         }) + 
@@ -88,13 +94,15 @@ impl _Args {
             0b0000_0100  |
             0b0000_0001 => 1,
             0b0000_0010  |
+            0b0000_0101  |
+            0b0000_0110  |
             0b0000_0011 => 2,
             _ => unreachable!(),
         }
     }
 }
-impl Into<(Option<WordU>, Option<WordU>)> for _Args {
-    fn into(self) -> (Option<WordU>, Option<WordU>) {
+impl Into<(Option<Word>, Option<Word>)> for _Args {
+    fn into(self) -> (Option<Word>, Option<Word>) {
         (
             Value::try_from(self.0).ok().and_then(|a| Some(a.into())),
             Value::try_from(self.1).ok().and_then(|a| Some(a.into())),
@@ -294,8 +302,8 @@ impl InstructionCall {
     /// use computer::prelude::*;
     /// let call = InstructionCall::try_new(
     ///     Instruction::MOV,
-    ///     Arg::Adr(0x5000.into()),
-    ///     Arg::RegAdr(3),
+    ///     Arg::Addr(0x5000.into()),
+    ///     Arg::RegAddr(3),
     /// ).unwrap();
     /// assert_eq!(call.as_bytes(), vec![0x13, 0b0010_0100, 0x00, 0x50, 0x03]);
     /// ```

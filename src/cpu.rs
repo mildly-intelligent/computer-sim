@@ -125,11 +125,7 @@ impl Cpu {
     /// cpu.set_flag(Flags::OF);
     /// assert_eq!(cpu.get_flag(Flags::OF), true)
     /// ```
-    pub fn get_flag(&mut self, flag: Flags) -> bool {
-        let result = self.flags.get() & flag != 0;
-        self.clear_flags();
-        result
-    }
+    pub fn get_flag(&mut self, flag: Flags) -> bool { self.flags.get() & flag != 0 }
     /// Sets a given flag to 1. See [Flags] for a list of flags
     /// ## Examples
     /// ```
@@ -145,14 +141,15 @@ impl Cpu {
     fn ADD(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         let a_val = self.get_reg(a);
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
-            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
 
         let result = u16::from(a_val) as u32 + u16::from(b) as u32;
@@ -169,15 +166,17 @@ impl Cpu {
     fn CMP(&mut self, Args2(a, b): Args2) -> Status {
         let a = match a {
             Value::Reg(reg)  => self.get_reg(reg),
-            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         let b = match b {
             Value::Reg(reg)  => self.get_reg(reg),
-            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
 
         
@@ -191,7 +190,7 @@ impl Cpu {
     fn DEC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(a, self.get_reg(a) - 1);
 
@@ -200,14 +199,15 @@ impl Cpu {
     fn DIV(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         let a_val = self.get_reg(a);
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
-            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
 
         self.set_reg(a, a_val + b);
@@ -218,7 +218,7 @@ impl Cpu {
     fn INC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(a, self.get_reg(a) + 1);
 
@@ -227,7 +227,7 @@ impl Cpu {
     fn INT(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Imm(value) => value,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
 
         Pass
@@ -236,21 +236,21 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
     fn JE(&mut self, Args1(a): Args1) -> Status {
-        
         if !self.get_flag(Flags::EQ) { return Pass }
+        self.unset_flag(Flags::EQ);
         
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -258,11 +258,12 @@ impl Cpu {
     }
     fn JG(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::GT) { return Pass }
+        self.unset_flag(Flags::GT);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -270,11 +271,12 @@ impl Cpu {
     }
     fn JL(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::LT) { return Pass }
+        self.unset_flag(Flags::LT);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -282,11 +284,12 @@ impl Cpu {
     }
     fn JO(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::OF) { return Pass }
+        self.unset_flag(Flags::OF);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -294,11 +297,12 @@ impl Cpu {
     }
     fn JZ(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::ZF) { return Pass }
+        self.unset_flag(Flags::ZF);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -310,18 +314,18 @@ impl Cpu {
                 match b {
                     Value::Reg(regB) => self.set_reg(regA, self.get_reg(regB)),
                     Value::Imm(imm) => self.set_reg(regA, imm.into()),
-                    _ => panic!("Type error"),
+                    other => return Fail(RuntimeError::TypeError(other)),
                 }
                 
             },
-            Value::Adr(adr) => {
+            Value::Addr(adr) => {
                 match b {
                     Value::Reg(regB) => self.ram.store_word(adr.into(), self.get_reg(regB).into()),
                     Value::Imm(imm) => self.ram.store_word(adr.into(), imm.into()),
-                    _ => panic!("Type error"),
+                    other => return Fail(RuntimeError::TypeError(other)),
                 }
             },
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         }
 
         Pass
@@ -329,14 +333,15 @@ impl Cpu {
     fn MUL(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         let a_val = self.get_reg(a);
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
-            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
 
         self.set_reg(a, a_val + b);
@@ -349,8 +354,8 @@ impl Cpu {
         let val = self.ram.get_word(self.sp.into()).into();
         match a {
             Value::Reg(index)  => self.set_reg(index, val),
-            Value::Adr(addr) => self.ram.store_word(addr.into(), val),
-            _ => panic!("Type error"),
+            Value::Addr(addr) => self.ram.store_word(addr.into(), val),
+            other => return Fail(RuntimeError::TypeError(other)),
         }
 
         Pass
@@ -358,9 +363,10 @@ impl Cpu {
     fn PUSH(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index)  => self.get_reg(index),
-            Value::Adr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAdr(index) => self.ram.get_word(self.get_reg(index).into()).into(),
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(index) => self.ram.get_word(self.get_reg(index).into()).into(),
             Value::Imm(value) => value,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         if self.sp.get() >= 0xC000 { return Fail(RuntimeError::StackOverflow) }
         self.ram.store_word((self.get_reg(SP)).into(), a);
@@ -371,14 +377,15 @@ impl Cpu {
     fn REM(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         let a_val = self.get_reg(a);
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
-            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm
+            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
 
         
@@ -390,14 +397,15 @@ impl Cpu {
     fn SUB(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            _ => panic!("Type error"),
+            other => return Fail(RuntimeError::TypeError(other)),
         };
         let a_val = self.get_reg(a);
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
-            Value::Adr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAdr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            Value::Imm(imm) => imm
+            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Imm(imm) => imm,
+            other => return Fail(RuntimeError::TypeError(other)),
         };
 
         self.set_reg(a, a_val + b);
@@ -422,17 +430,21 @@ impl Cpu {
         let operand1 = match types & 0b11110000 {
             0b0000_0000 => Arg::None,
             0b0001_0000 => Arg::Reg(self.read_program_rom()?),
-            0b0010_0000 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0010_0000 => Arg::Addr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
             0b0011_0000 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0100_0000 => Arg::RegAdr(self.read_program_rom()?),
+            0b0100_0000 => Arg::RegAddr(self.read_program_rom()?),
+            0b0101_0000 => Arg::RegI(self.read_program_rom()?),
+            0b0110_0000 => Arg::ImmI(WordI::new(self.read_program_rom()?, self.read_program_rom()?)),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let operand2 = match types & 0b00001111 {
             0b0000_0000 => Arg::None,
             0b0000_0001 => Arg::Reg(self.read_program_rom()?),
-            0b0000_0010 => Arg::Adr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0000_0010 => Arg::Addr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
             0b0000_0011 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0000_0100 => Arg::RegAdr(self.read_program_rom()?),
+            0b0000_0100 => Arg::RegAddr(self.read_program_rom()?),
+            0b0000_0101 => Arg::RegI(self.read_program_rom()?),
+            0b0000_0110 => Arg::ImmI(WordI::new(self.read_program_rom()?, self.read_program_rom()?)),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let call = InstructionCall {
