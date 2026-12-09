@@ -1,5 +1,9 @@
 # How to use this unholy abomination
 
+## Notes
+
+- The program **must** have a `_start` [label](#labels). This is where the program will begin execution
+
 ## Instruction calls
 
 An instruction call is a line of assembly that runs an instruction with some [operands](#operands).
@@ -43,7 +47,7 @@ There are four registers for general purpose use and 3 specialized registers.
 **General**:
 - **`%ax`**
 - **`%bx`**
-- **`%cx`**
+- **`%cx`**: Typically the index of a loop
 - **`%dx`**: Typically the return value from a `CALL` `RET` structure
 
 **Special**:
@@ -71,6 +75,8 @@ A label is a marker to a point in the code. You can then use a [jump instruction
 _example: ; Create a new label named "_example"
     JMP _example ; Jumps to the label "_example"
 ```
+
+The start label is special and MUST be set. This label is where the program will start.
 
 
 ## Instruction Set
@@ -112,7 +118,7 @@ These function similar to `JMP` but will only trigger if some condition is met
 
 ## Memory
 
-The computer's ram is what stores long-term data. It is split into __ sections:
+The computer's ram is what stores long-term data. It is split into 4 sections:
 - **`$0x0000` - `$0x7FFF` - Main memory, can store arbitrary data at an arbitrary position using `MOV`.
 - **`$0x8000` - `$0xBFFF` - Stack, see [here](#stack)
 - **`$0xC000` - `$0xCFFE` - Call stack, see [here](#call-stack)
@@ -127,3 +133,94 @@ The address of the end of the stack is stored in the `%sp` register (called the 
 
 The call stack is a type of stack that stores a list of locations where `CALL` is used.
 The call stack pointer is not stored as a register, rather the final two bytes of the call stack (`$0xCFFE`) are used as the stack pointer.
+
+## Idioms
+
+Here's a list of some common programming tasks in first Rust, then this assembly
+
+### Setting a variable
+```rust
+let a: u16 = 45
+```
+```asm
+MOV %ax 45
+```
+
+### If else
+```rust
+if a > b {
+    // Do action A
+} else {
+    // Do action B
+}
+```
+```asm
+CMP %ax %bx
+JG _if
+JMP _else
+_if:
+    ; Do action A
+JMP _fi
+_else:
+    ; Do action B
+_fi:
+```
+
+### Loops
+#### Infinite
+```rust
+loop {
+    // Do something
+}
+```
+```asm
+_loop:
+    ; Do something
+    JMP _loop
+```
+
+#### Finite
+```rust
+for i in 0..10 {
+    // Do something
+}
+```
+```asm
+MOV %cx 0
+_for:
+    ; Do something
+
+    INC %cx
+    CMP %cx 10
+    JL _for
+```
+
+### Functions
+```rust
+fn add(a: u16, b: u16) -> u16 {
+    return a + b
+}
+
+fn main() {
+    assert_eq!(add(7, 3), 10);
+    // Code continues here if true
+}
+```
+```asm
+_add:
+    MOV %dx %ax
+    ADD %dx %bx
+
+    RET
+
+_start:
+    MOV %ax 7
+    MOV %bx 3
+    CALL _add
+    
+    CMP %dx 10
+    JNE _end
+    ; Code continues here if true
+
+_end:
+    HLT
