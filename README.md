@@ -15,6 +15,7 @@ This project was made without the use of generative AI
 
 ### Assembly
 - The assembly used is kind of an unholy love child of AT&T and GNU with no real rhyme or reason.
+- For a tutorial, see [here](HOW_TO.md)
 For example:
 ```assembly
 MOV %bx 0 ; F_n-2

@@ -1,0 +1,129 @@
+# How to use this unholy abomination
+
+## Instruction calls
+
+An instruction call is a line of assembly that runs an instruction with some [operands](#operands).
+The syntax is as follows:
+```assembly
+<INSTRUCTION> [DESTINATION] [SOURCE]
+```
+Where
+- `<INSTRUCTION>` is the name of the instruction (in all-caps). See [instruction set](#instruction-set) for a list of instructions.
+- `[DESTINATION]` is the first operand
+    - in instructions that have two arguments, this is typically the "destination" of an instruction
+(e.g. where to place a value in a `MOV` call),
+- and `[SOURCE]` is the second operand
+    - in instructions that have two arguments, this is typically the value to use
+(e.g. what value to add to a register in a `ADD` call)
+
+## Operands
+
+An operand is essentially an argument to a function. It can be one of the following types:
+- **Immediate**: A constant unsigned 16-bit value
+    - Either `0x____` for hexadecimal, or `__` for decimal
+- **Signed Immediate**: A constant signed 16-bit value
+    - Can be either hexadecimal or decimal
+    - MUST be prefixed with either `+` or `-` depending on sign
+- **Register**: A reference to one of the CPU's [registers](#registers)
+    - Use `%__`
+- **Signed Register**: Access the contents of a register as a signed number
+    - Use `+%__`
+- **Address**: A reference to RAM at some address
+    - Must be a hexadecimal number in the format `$0x____`
+- **Register Address**: Uses the contents of a register as an address in RAM
+    - Use `$%__`
+- **Label**: A predefined point in the code, see [labels](#labels) for more details
+    - Prepended with an underscore
+
+### Registers
+
+A register is a 16-bit value that is stored in the CPU.
+There are four registers for general purpose use and 3 specialized registers.
+
+**General**:
+- **`%ax`**
+- **`%bx`**
+- **`%cx`**
+- **`%dx`**: Typically the return value from a `CALL` `RET` structure
+
+**Special**:
+- **`%sp`** - Stack pointer: The address of the head of the [stack](#stack)
+- **`%ip`** - Instruction pointer: The index of the program ROM the CPU is currently at
+- **`%flags`**: See [flags](#flags) for details
+
+#### Flags
+
+A flag is a binary value set by certain instructions. The flags available are:
+- **`EQ`**: Set by `CMP` when the two values are equal
+- **`GT`**: Set by `CMP` when the first value is greater than the second
+- **`LT`**: Set by `CMP` when the first value is smaller than the second
+- **`OF`**: Set when an arithmetic operation results in a value outside of its range
+    - The range for unsigned numbers is (inclusive) 0 - 65535
+    - The range for signed numbers is (inclusive) -32768 - 32767
+- **`ZF`**: Set when an arithmetic operation results in a zero
+- **`_S`**: The underscore can be one of `A`, `B`, `C`, `D`.
+This is set when the corresponding register is signed
+
+### Labels
+
+A label is a marker to a point in the code. You can then use a [jump instruction](#jumps) to move the `%ip` to that point.
+```asm
+_example: ; Create a new label named "_example"
+    JMP _example ; Jumps to the label "_example"
+```
+
+
+## Instruction Set
+
+The following instructions are defined:
+
+- **`NOP`**: Does nothing
+---
+- **`MOV`**: Moves the source into the destination (for example, writing to memory or setting a register)
+- **`PUSH`**: Appends a value to the [stack](#stack)
+- **`POP`**: Removes the value at the end of the stack
+- **`CALL`**: Like `JMP` but it appends the location of the call to the [call stack](#call-stack)
+- **`RET`**: Returns to the top of the call stack
+---
+- **`ADD`**: Addition
+- **`SUB`**: Subtraction
+- **`REM`**: Modulo
+- **`NEG`**: Negates the value (if signed)
+- **`INC`**: Increment
+- **`DEC`**: Decrement
+- **`CMP`**: Compares two values and sets flags according to the ordering
+---
+- **`JMP`**: Unconditionally moves the `%ip`
+- Conditional jumps: Jumps if some flag is set (see [here](#conditional-jumps))
+---
+- **`HLT`**: Halts the program
+
+### Conditional Jumps
+
+These function similar to `JMP` but will only trigger if some condition is met
+
+- **`JE`**: Jumps if the `EQ` flag is set
+- **`JNE`**: Jumps if the `EQ` flag is *not* set
+- **`JG`**: Jumps if the `GT` flag is set
+- **`JL`**: Jumps if the `LT` flag is set
+- **`JO`**: Jumps if the `OF` flag is set
+- **`JZ`**: Jumps if the `ZF` flag is set
+
+
+## Memory
+
+The computer's ram is what stores long-term data. It is split into __ sections:
+- **`$0x0000` - `$0x7FFF` - Main memory, can store arbitrary data at an arbitrary position using `MOV`.
+- **`$0x8000` - `$0xBFFF` - Stack, see [here](#stack)
+- **`$0xC000` - `$0xCFFE` - Call stack, see [here](#call-stack)
+- **`$0xD000` - `$0xFFFF` - Program ROM, stores the assembled machine code
+
+### Stack
+
+The stack is a list of values stored in memory. You can append/remove values from the end of the stack using `PUSH`/`POP`.
+The address of the end of the stack is stored in the `%sp` register (called the stack pointer).
+
+#### Call Stack
+
+The call stack is a type of stack that stores a list of locations where `CALL` is used.
+The call stack pointer is not stored as a register, rather the final two bytes of the call stack (`$0xCFFE`) are used as the stack pointer.
