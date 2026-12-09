@@ -162,11 +162,11 @@ impl InstructionCall {
     /// ```
     /// use computer::prelude::*;
     /// let call = InstructionCall::try_new(
-    ///     Instruction::MOV,
+    ///     IS::MOV,
     ///     Arg::Addr(0x5000.into()),
     ///     Arg::RegAddr(3),
     /// ).unwrap();
-    /// assert_eq!(call.as_bytes(), vec![0x13, 0b0010_0100, 0x00, 0x50, 0x03]);
+    /// assert_eq!(call.as_bytes(), vec![0x01, 0b0010_0100, 0x00, 0x50, 0x03]);
     /// ```
     pub fn as_bytes(&self) -> Vec<u8> {
         let (arg1, arg2) = self.args.into();
