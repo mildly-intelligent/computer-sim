@@ -214,11 +214,13 @@ impl InstructionCall {
 }
 impl Display for InstructionCall {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.args.num() {
-            0 => write!(f, "{}()", self.instruction),
-            1 => write!(f, "{}({})", self.instruction, self.args.0),
-            2 => write!(f, "{}({}, {})", self.instruction, self.args.0, self.args.1),
+        let call = match self.args.num() {
+            0 => format!("{}()", self.instruction),
+            1 => format!("{}({})", self.instruction, self.args.0),
+            2 => format!("{}({}, {})", self.instruction, self.args.0, self.args.1),
             _ => unreachable!(),
-        }
+        };
+        
+        write!(f, "{call:20}")
     }
 }
