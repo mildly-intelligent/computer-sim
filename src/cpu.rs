@@ -257,6 +257,8 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
@@ -271,6 +273,8 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
@@ -285,6 +289,8 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
@@ -298,6 +304,8 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
@@ -311,6 +319,8 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
@@ -324,6 +334,8 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
@@ -337,6 +349,8 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             other => return Fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
@@ -364,6 +378,16 @@ impl Cpu {
                 }
             }
             Value::Addr(addr) => {
+                match b {
+                    Value::Reg(regB)   => self.ram.store_word(addr.into(), self.get_reg(regB).into()),
+                    Value::RegI(regB)  => self.ram.store_word(addr.into(), self.get_reg(regB)),
+                    Value::Imm(imm)  => self.ram.store_word(addr.into(), imm.into()),
+                    Value::ImmI(imm) => self.ram.store_word(addr.into(), imm.raw().into()),
+                    other => return Fail(RuntimeError::TypeError(other)),
+                }
+            },
+            Value::RegAddr(index) => {
+                let addr = self.get_reg(index);
                 match b {
                     Value::Reg(regB)   => self.ram.store_word(addr.into(), self.get_reg(regB).into()),
                     Value::RegI(regB)  => self.ram.store_word(addr.into(), self.get_reg(regB)),
@@ -482,6 +506,35 @@ impl Cpu {
 
         Pass
     }
+    fn CALL(&mut self, Args1(a): Args1) -> Status {
+        let called_from = self.get_reg(IP);
+        let ip = match a {
+            Value::Reg(reg) => self.get_reg(reg),
+            Value::Imm(imm) => imm,
+            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            other => return Fail(RuntimeError::TypeError(other)),
+        };
+        self.set_reg(IP, ip);
+
+        let sp = self.ram.get_word(0xCFFE);
+        dbg!(sp);
+        self.ram.store_word(0xCFFE, (sp+2).into()); // Increment stack pointer
+        self.ram.store_word(0xC000+sp, called_from);
+
+        Pass
+    }
+    fn RET(&mut self, _: Args0) -> Status {
+        let sp = self.ram.get_word(0xCFFE);
+        dbg!(sp);
+        let return_to = self.ram.get_word(0xC000+sp-2);
+        dbg!(self.ram.get_word(0xC000+sp-2));
+        self.ram.store_word(0xCFFE, (sp-2).into()); // Decrement stack pointer
+
+        self.set_reg(IP, return_to.into());
+
+        Pass
+    }
 
     /// Reads a single byte from the program ROM and advances the ip
     fn read_program_rom(&mut self) -> Result<u8, RuntimeError> {
@@ -521,8 +574,34 @@ impl Cpu {
             instruction,
             args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
-        
-        #[cfg(debug_assertions)] println!("0x{:02X}: {call}", u16::from(self.ip)+0xD000);
+
+        #[cfg(debug_assertions)] {
+            let arg1 = match operand1 {
+                Arg::Reg(index) => Some(&self.get_reg(index).to_string()),
+                Arg::RegI(index) => Some(&self.get_reg_signed(index).to_string()),
+                Arg::Addr(word) => Some(&self.ram.get_word(word.into()).to_string()),
+                Arg::RegAddr(index) => Some(&self.ram.get_word(self.get_reg(index).into()).to_string()),
+                Arg::Imm(_) |
+                Arg::ImmI(_) |
+                Arg::Lbl(_) |
+                Arg::None => None,
+            };
+            let arg1 = if arg1.is_some() { format!("{operand1}={}, ", arg1.unwrap()) } else { String::new() };
+            
+            let arg2 = match operand2 {
+                Arg::Reg(index) => Some(&self.get_reg(index).to_string()),
+                Arg::RegI(index) => Some(&self.get_reg_signed(index).to_string()),
+                Arg::Addr(word) => Some(&self.ram.get_word(word.into()).to_string()),
+                Arg::RegAddr(index) => Some(&self.ram.get_word(self.get_reg(index).into()).to_string()),
+                Arg::Imm(_) |
+                Arg::ImmI(_) |
+                Arg::Lbl(_) |
+                Arg::None => None,
+            };
+            let arg2 = if arg2.is_some() { format!("{operand2}={}, ", arg2.unwrap()) } else { String::new() };
+            
+            println!("0x{:02X}: {call}{arg1}{arg2}", u16::from(self.ip)+0xD000);
+        }
 
         Ok(call)
     }
@@ -551,12 +630,14 @@ impl Cpu {
             IS::REM =>  self.REM(call.args.try_into().unwrap()),
             IS::SUB =>  self.SUB(call.args.try_into().unwrap()),
             IS::NEG =>  self.NEG(call.args.try_into().unwrap()),
+            IS::CALL => self.CALL(call.args.try_into().unwrap()),
+            IS::RET =>  self.RET(call.args.try_into().unwrap()),
         }
     }
 
-    /// Runs the cpu!!
     pub fn run(&mut self) -> Result<(), RuntimeError> {
-        loop {
+        for _ in 0..500 {
+        // loop {
             // #[cfg(debug_assertions)] println!("{self}");
             let call = self.read_instruction()?;
             let status = self.run_call(call);

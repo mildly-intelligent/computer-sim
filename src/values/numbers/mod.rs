@@ -36,6 +36,24 @@ impl WordTrait for Word {
         }
     }
 }
+impl std::fmt::Display for Word {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", match self {
+            Word::Byte(byte)  => *byte as i32,
+            Word::WordU(word) => u16::from(*word) as i32,
+            Word::WordI(word) => i16::from(*word) as i32,
+        })
+    }
+}
+impl std::fmt::UpperHex for Word {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:04X}", match self {
+            Word::Byte(byte)  => *byte as i32,
+            Word::WordU(word) => u16::from(*word) as i32,
+            Word::WordI(word) => i16::from(*word) as i32,
+        })
+    }
+}
 
 #[cfg(test)]
 mod test;
