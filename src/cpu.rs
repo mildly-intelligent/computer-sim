@@ -1,8 +1,8 @@
 use std::fmt::Display;
 
 use crate::internal_prelude::*;
-use crate::memory::Flags;
-use crate::{memory::{Ram, Register}, proc::{Instruction, InstructionCall}};
+// use crate::memory::Flags;
+// use crate::{memory::{Ram, Register}, proc::{IS, InstructionCall}};
 
 pub(crate) mod registers {
     pub const AX: u8 = 0;
@@ -69,7 +69,6 @@ pub struct Cpu {
     flags: Register,
 }
 #[allow(non_snake_case)]
-#[allow(unused)]
 impl Cpu {
     /// Gets the CPU's nth register
     /// ## Example
@@ -90,6 +89,10 @@ impl Cpu {
             FLAGS => self.flags.get(),
             _ => panic!(),
         }
+    }
+
+    pub fn get_reg_signed(&self, index: u8) -> WordI {
+        WordI::from_raw(self.get_reg(index))
     }
 
     pub fn clear_flags(&mut self) {
@@ -134,9 +137,9 @@ impl Cpu {
     /// cpu.set_flag(Flags::OF);
     /// assert_eq!(cpu.get_flag(Flags::OF), true)
     /// ```
-    pub fn set_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) | flag)) }
+    pub fn set_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, self.get_reg(FLAGS) | flag) }
     /// Sets a given flag to 0, see [Cpu::set_flag] for usage
-    pub fn unset_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, (self.get_reg(FLAGS) & !flag)) }
+    pub fn unset_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, self.get_reg(FLAGS) & !flag) }
 
     fn ADD(&mut self, Args2(a,b): Args2) -> Status {
         let (a, signed) = match a {
@@ -147,8 +150,8 @@ impl Cpu {
         if signed {
             let a_val = WordI::from_raw(self.get_reg(a));
             let b = match b {
-                Value::RegI(reg) => WordI::from_raw(self.get_reg(reg)),
-                Value::Addr(adr) => WordI::from_raw(self.ram.get_word(adr.into()).into()),
+                Value::RegI(reg) => self.get_reg_signed(reg),
+                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
                 Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
                 other => return Fail(RuntimeError::TypeError(other)),
@@ -195,13 +198,13 @@ impl Cpu {
             Value::Imm(imm) => (imm, false),
             Value::RegI(index) => (self.get_reg(index), true),
             Value::ImmI(imm) => (imm.raw().into(), true),
-            other => return Fail(RuntimeError::TypeError(other)),
+            // other => return Fail(RuntimeError::TypeError(other)),
         };
         let (a, b) = if signed {
             let b = match b {
-                Value::RegI(reg)  => WordI::from_raw(self.get_reg(reg)),
-                Value::Addr(adr) => WordI::from_raw(self.ram.get_word(adr.into()).into()),
-                Value::RegAddr(reg) => WordI::from_raw(self.ram.get_word(self.get_reg(reg).into()).into()),
+                Value::RegI(reg)  => self.get_reg_signed(reg),
+                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
                 other => return Fail(RuntimeError::TypeError(other)),
             };
@@ -232,7 +235,7 @@ impl Cpu {
 
         Pass
     }
-    fn HLT(&mut self, args: Args0) -> Status { Halt }
+    fn HLT(&mut self, _: Args0) -> Status { Halt }
     fn INC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
@@ -242,14 +245,14 @@ impl Cpu {
 
         Pass
     }
-    fn INT(&mut self, Args1(a): Args1) -> Status {
-        let a = match a {
-            Value::Imm(value) => value,
-            other => return Fail(RuntimeError::TypeError(other)),
-        };
-
-        Pass
-    }
+    // fn INT(&mut self, Args1(a): Args1) -> Status {
+    //     let a = match a {
+    //         Value::Imm(value) => value,
+    //         other => return Fail(RuntimeError::TypeError(other)),
+    //     };
+    //
+    //     Pass
+    // }
     fn JMP(&mut self, Args1(a): Args1) -> Status {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
@@ -275,7 +278,7 @@ impl Cpu {
         Pass
     }
     fn JNE(&mut self, Args1(a): Args1) -> Status {
-        if (self.get_flag(Flags::EQ)) { return Pass }
+        if self.get_flag(Flags::EQ) { return Pass }
         self.unset_flag(Flags::EQ);
         
 
@@ -375,7 +378,7 @@ impl Cpu {
         Pass
     }
     // pub fn NEG(&mut self) {todo!()}
-    fn NOP(&mut self, args: Args0) -> Status { Pass }
+    fn NOP(&mut self, _: Args0) -> Status { Pass }
     fn POP(&mut self, Args1(a): Args1) -> Status {
         let val = self.ram.get_word(self.sp.into()).into();
         match a {
@@ -469,6 +472,16 @@ impl Cpu {
 
         Pass
     }
+    fn NEG(&mut self, Args1(a): Args1) -> Status {
+        match a {
+            Value::RegI(index) =>    {
+                self.set_reg(index, (-WordI::from(self.get_reg_signed(index))).raw().into());
+            }
+            other => return Fail(RuntimeError::TypeError(other)),
+        }
+
+        Pass
+    }
 
     /// Reads a single byte from the program ROM and advances the ip
     fn read_program_rom(&mut self) -> Result<u8, RuntimeError> {
@@ -481,7 +494,7 @@ impl Cpu {
 
     /// Reads a full call from the program ROM
     fn read_instruction(&mut self) -> Result<InstructionCall, RuntimeError> {
-        let instruction = Instruction::try_from(self.read_program_rom()?)?;
+        let instruction = IS::try_from(self.read_program_rom()?)?;
 
         let types = self.read_program_rom()?;
         let operand1 = match types & 0b11110000 {
@@ -516,33 +529,34 @@ impl Cpu {
 
     pub fn run_call(&mut self, call: InstructionCall) -> Status {
         match call.instruction {
-            Instruction::CMP =>  self.CMP(call.args.try_into().unwrap()),
-            Instruction::ADD =>  self.ADD(call.args.try_into().unwrap()),
-            Instruction::DEC =>  self.DEC(call.args.try_into().unwrap()),
-            // Instruction::DIV =>  self.DIV(call.args.try_into().unwrap()),
-            Instruction::HLT =>  self.HLT(call.args.try_into().unwrap()),
-            Instruction::INC =>  self.INC(call.args.try_into().unwrap()),
-            Instruction::INT =>  self.INT(call.args.try_into().unwrap()),
-            Instruction::JMP =>  self.JMP(call.args.try_into().unwrap()),
-            Instruction::JE =>   self.JE(call.args.try_into().unwrap()),
-            Instruction::JNE =>   self.JNE(call.args.try_into().unwrap()),
-            Instruction::JL =>   self.JL(call.args.try_into().unwrap()),
-            Instruction::JG =>   self.JG(call.args.try_into().unwrap()),
-            Instruction::JO =>   self.JO(call.args.try_into().unwrap()),
-            Instruction::JZ =>   self.JZ(call.args.try_into().unwrap()),
-            Instruction::MOV =>  self.MOV(call.args.try_into().unwrap()),
-            // Instruction::MUL =>  self.MUL(call.args.try_into().unwrap()),
-            Instruction::NOP =>  self.NOP(call.args.try_into().unwrap()),
-            Instruction::POP =>  self.POP(call.args.try_into().unwrap()),
-            Instruction::PUSH => self.PUSH(call.args.try_into().unwrap()),
-            Instruction::REM =>  self.REM(call.args.try_into().unwrap()),
-            Instruction::SUB =>  self.SUB(call.args.try_into().unwrap()),
+            IS::CMP =>  self.CMP(call.args.try_into().unwrap()),
+            IS::ADD =>  self.ADD(call.args.try_into().unwrap()),
+            IS::DEC =>  self.DEC(call.args.try_into().unwrap()),
+            // IS::DIV =>  self.DIV(call.args.try_into().unwrap()),
+            IS::HLT =>  self.HLT(call.args.try_into().unwrap()),
+            IS::INC =>  self.INC(call.args.try_into().unwrap()),
+            // IS::INT =>  self.INT(call.args.try_into().unwrap()),
+            IS::JMP =>  self.JMP(call.args.try_into().unwrap()),
+            IS::JE =>   self.JE(call.args.try_into().unwrap()),
+            IS::JNE =>   self.JNE(call.args.try_into().unwrap()),
+            IS::JL =>   self.JL(call.args.try_into().unwrap()),
+            IS::JG =>   self.JG(call.args.try_into().unwrap()),
+            IS::JO =>   self.JO(call.args.try_into().unwrap()),
+            IS::JZ =>   self.JZ(call.args.try_into().unwrap()),
+            IS::MOV =>  self.MOV(call.args.try_into().unwrap()),
+            // IS::MUL =>  self.MUL(call.args.try_into().unwrap()),
+            IS::NOP =>  self.NOP(call.args.try_into().unwrap()),
+            IS::POP =>  self.POP(call.args.try_into().unwrap()),
+            IS::PUSH => self.PUSH(call.args.try_into().unwrap()),
+            IS::REM =>  self.REM(call.args.try_into().unwrap()),
+            IS::SUB =>  self.SUB(call.args.try_into().unwrap()),
+            IS::NEG =>  self.NEG(call.args.try_into().unwrap()),
         }
     }
 
     /// Runs the cpu!!
     pub fn run(&mut self) -> Result<(), RuntimeError> {
-        for i in 0..200 {
+        loop {
             // #[cfg(debug_assertions)] println!("{self}");
             let call = self.read_instruction()?;
             let status = self.run_call(call);

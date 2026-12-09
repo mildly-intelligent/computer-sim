@@ -98,7 +98,7 @@ fn assemble_pass2(lines: Vec<Line>) -> Result<(HashMap<u64, u16>, Vec<Line>), As
 
     if !labels.contains_key(&0x00000000) { Err(AssemblerError::StartNotFound)? }
     let mut lines = std::collections::VecDeque::from(lines);
-    lines.push_front(Line::Call(InstructionCall::try_new(super::Instruction::JMP, Arg::Lbl(0x00000000), Arg::None)?));
+    lines.push_front(Line::Call(InstructionCall::try_new(super::IS::JMP, Arg::Lbl(0x00000000), Arg::None)?));
 
     Ok((labels, lines.into()))
 }

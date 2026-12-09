@@ -10,13 +10,13 @@ pub mod proc;
 pub mod error;
 
 mod internal_prelude {
+    pub use crate::prelude::*;
     pub use crate::error::*;
-    pub use crate::values::*;
 }
 
 pub mod prelude {
     pub use crate::cpu::{Cpu, registers::*};
-    pub use crate::proc::{Instruction, InstructionCall, assembler::assemble};
+    pub use crate::proc::{IS, InstructionCall, assembler::assemble};
     pub use crate::memory::{Ram, Register, Flags};
     pub use crate::values::*;
 }

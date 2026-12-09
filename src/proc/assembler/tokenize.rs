@@ -4,12 +4,11 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// Easy to parse chunk of code
 #[derive(Debug, PartialEq, Clone)]
-#[allow(private_interfaces)]
 pub enum Token {
     /// Full instruction call
     Op(Box<Token>, Box<Token>),
     /// Instruction name
-    Instruction(crate::proc::Instruction),
+    Instruction(crate::proc::IS),
     /// Group of [Token::Operand]s for no operand instructions
     Operands0,
     /// Group of [Token::Operand]s for single operand instructions
@@ -41,6 +40,7 @@ pub enum Token {
     /// Unprocessed word in the asm
     Word(String),
     /// See [UnqualifiedToken]
+    #[allow(private_interfaces)]
     Unqualified(UnqualifiedToken),
 }
 impl Token {
@@ -74,7 +74,7 @@ impl TryFrom<UnqualifiedToken> for Token {
     fn try_from(value: UnqualifiedToken) -> Result<Self, Self::Error> {
         let token = match value {
             UnqualifiedToken::Instruction(op) => {
-                crate::proc::Instruction::try_from(op)
+                crate::proc::IS::try_from(op)
                     .and_then(|a| Ok(Token::Instruction(a)))
             },
             UnqualifiedToken::Immediate(imm) => {

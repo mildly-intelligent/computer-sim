@@ -1,8 +1,11 @@
 /// Assembles code into bytes
 pub mod assembler;
+/// Encapsulates instruction sets and other instruction related things
+mod instructions;
 
 use crate::internal_prelude::*;
 
+pub use instructions::InstructionSet as IS;
 use std::fmt::Display;
 
 /// Similar to [Args] however, the key difference is that
@@ -137,164 +140,17 @@ impl TryInto<Args2> for _Args {
     }
 }
 
-/// Enumeration of the instruction set
-#[derive(Debug, PartialEq, Clone)]
-pub enum Instruction {
-    NOP =  0x00,
-    HLT =  0xFF,
-    INC =  0x02,
-    DEC =  0x04,
-    POP =  0x03,
-    ADD =  0x0A,
-    // DIV =  0x0C,
-    INT =  0x15,
-    JMP =  0x14,
-    JE =   0x16,
-    JNE =  0x1D,
-    JL =   0x17,
-    JG =   0x18,
-    JO =   0x1A,
-    JZ =   0x1C,
-    // MUL =  0x0D,
-    PUSH = 0x10,
-    SUB =  0x11,
-    REM =  0x1B,
-    MOV =  0x13,
-    CMP =  0x19,
-}
-impl Instruction {
-    /// Gets the opcode of the instruction
-    pub fn get_opcode(self) -> u8 {
-        self as isize as u8
-    }
-
-    /// Gets the number of arguments an instruction takes
-    pub fn num_args(self) -> u8 {
-        match self {
-            Self::HLT   |
-            Self::NOP  => 0,
-            Self::DEC   |
-            Self::INC   |
-            Self::POP   |
-            Self::INT   |
-            Self::JMP   |
-            Self::JE    |
-            Self::JNE   |
-            Self::JL    |
-            Self::JG    |
-            Self::JO    |
-            Self::JZ    |
-            Self::PUSH => 1,
-            // Self::DIV   |
-            // Self::MUL   |
-            Self::ADD   |
-            Self::SUB   |
-            Self::REM   |
-            Self::CMP   |
-            Self::MOV  => 2,
-        }
-    }
-}
-impl Display for Instruction {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let instruction = match self {
-            Self::ADD => "ADD",
-            Self::DEC => "DEC",
-            // Self::DIV => "DIV",
-            Self::HLT => "HLT",
-            Self::INC => "INC",
-            Self::INT => "INT",
-            Self::JMP => "JMP",
-            Self::JE => "JE",
-            Self::JNE => "JNE",
-            Self::JL => "JL",
-            Self::JG => "JG",
-            Self::JO => "JO",
-            Self::JZ => "JZ",
-            Self::MOV => "MOV",
-            // Self::MUL => "MUL",
-            Self::NOP => "NOP",
-            Self::POP => "POP",
-            Self::PUSH => "PUSH",
-            Self::SUB => "SUB",
-            Self::REM => "REM",
-            Self::CMP => "CMP",
-        };
-        write!(f, "{}", instruction)
-    }
-}
-impl TryFrom<u8> for Instruction {
-    type Error = RuntimeError;
-
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        match value {
-            0x04 => Ok(Self::DEC),
-            0xFF => Ok(Self::HLT),
-            0x02 => Ok(Self::INC),
-            0x00 => Ok(Self::NOP),
-            0x03 => Ok(Self::POP),
-            0x0A => Ok(Self::ADD),
-            // 0x0C => Ok(Self::DIV),
-            0x14 => Ok(Self::JMP),
-            0x16 => Ok(Self::JE),
-            0x17 => Ok(Self::JL),
-            0x18 => Ok(Self::JG),
-            // 0x0D => Ok(Self::MUL),
-            0x10 => Ok(Self::PUSH),
-            0x11 => Ok(Self::SUB),
-            0x13 => Ok(Self::MOV),
-            0x15 => Ok(Self::INT),
-            0x19 => Ok(Self::CMP),
-            0x1A => Ok(Self::JO),
-            0x1B => Ok(Self::REM),
-            0x1C => Ok(Self::JZ),
-            0x1D => Ok(Self::JNE),
-            _ => Err(RuntimeError::UnknownOpCode(value))
-        }
-    }
-}
-impl TryFrom<String> for Instruction {
-    type Error = AssemblerError;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        match value.to_uppercase().as_str() {
-            "DEC" => Ok(Self::DEC),
-            "HLT" => Ok(Self::HLT),
-            "INC" => Ok(Self::INC),
-            "NOP" => Ok(Self::NOP),
-            "POP" => Ok(Self::POP),
-            "ADD" => Ok(Self::ADD),
-            // "DIV" => Ok(Self::DIV),
-            "INT" => Ok(Self::INT),
-            "JMP" => Ok(Self::JMP),
-            "JE" => Ok(Self::JE),
-            "JNE" => Ok(Self::JNE),
-            "JL" => Ok(Self::JL),
-            "JG" => Ok(Self::JG),
-            "JO" => Ok(Self::JO),
-            "JZ" => Ok(Self::JZ),
-            // "MUL" => Ok(Self::MUL),
-            "PUSH" => Ok(Self::PUSH),
-            "SUB" => Ok(Self::SUB),
-            "REM" => Ok(Self::REM),
-            "MOV" => Ok(Self::MOV),
-            "CMP" => Ok(Self::CMP),
-            _ => Err(AssemblerError::UnknownInstruction(value.to_uppercase()))
-        }
-    }
-}
-
 /// A struct containing a function call
 #[derive(Debug, PartialEq)]
 pub struct InstructionCall {
     /// The instruction to call
-    pub instruction: Instruction,
+    pub instruction: IS,
     /// The operands to call it with
     pub args: _Args,
 }
 impl InstructionCall {
     /// Tries to create a new call, will return [Err] under the same conditions as [Args::try_new]
-    pub fn try_new(instruction: Instruction, arg1: Arg, arg2: Arg) -> Result<Self, AssemblerError> {
+    pub fn try_new(instruction: IS, arg1: Arg, arg2: Arg) -> Result<Self, AssemblerError> {
         Ok(Self {
             instruction,
             args: _Args::try_new(arg1, arg2)?,
