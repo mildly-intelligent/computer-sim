@@ -104,7 +104,7 @@ pub enum InstructionSet {
 impl IS {
     /// Gets the opcode of the instruction
     pub fn get_opcode(self) -> u8 {
-        self as isize as u8
+        by_instruction(self.clone()).unwrap().opcode
     }
 
     /// Gets the number of arguments an instruction takes
