@@ -15,39 +15,6 @@ pub(crate) mod registers {
 }
 use registers::*;
 
-/// Output status of an instruction
-#[derive(Debug)]
-pub enum Status {
-    /// Ran successfully
-    Pass,
-    /// Ran successfully and told the computer to halt
-    Halt,
-    /// Failed
-    Fail(RuntimeError),
-}
-use Status::*;
-impl Status {
-    pub fn result(self) -> Result<(), RuntimeError> {
-        match self {
-            Pass => Ok(()),
-            Halt => Err(RuntimeError::Halt),
-            Fail(e) => Err(e),
-        }
-    }
-}
-impl From<Result<(), RuntimeError>> for Status {
-    fn from(value: Result<(), RuntimeError>) -> Self {
-        if let Err(e) = value {
-            match e {
-                RuntimeError::Halt => Halt,
-                e => Fail(e),
-            }
-        } else {
-            Pass
-        }
-    }
-}
-
 /// CPU state container
 pub struct Cpu {
     /// Cpu's RAM

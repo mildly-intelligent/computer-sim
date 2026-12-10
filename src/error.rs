@@ -35,6 +35,9 @@ impl std::fmt::Display for AssemblerError {
         }
     }
 }
+impl Into<ErrorType> for AssemblerError {
+    fn into(self) -> ErrorType { ErrorType::Assembler(self) }
+}
 impl std::error::Error for AssemblerError {}
 
 #[derive(Debug, PartialEq)]
@@ -60,4 +63,100 @@ impl std::fmt::Display for RuntimeError {
         }
     }
 }
+impl Into<ErrorType> for RuntimeError {
+    fn into(self) -> ErrorType { ErrorType::Runtime(self) }
+}
 impl std::error::Error for RuntimeError {}
+
+#[derive(Debug)]
+pub enum InterruptError {}
+impl std::fmt::Display for InterruptError {
+    fn fmt(&self, _f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        todo!()
+    }
+}
+impl Into<ErrorType> for InterruptError {
+    fn into(self) -> ErrorType { ErrorType::Interrupt(self) }
+}
+impl std::error::Error for InterruptError {}
+
+#[derive(Debug)]
+enum ErrorType {
+    Assembler(AssemblerError),
+    Runtime(RuntimeError),
+    Interrupt(InterruptError),
+    Halt
+}
+
+#[derive(Debug)]
+pub struct Error {
+    error: ErrorType,
+    source: Option<u16>,
+}
+impl Error {
+    #[allow(private_bounds)]
+    pub fn new<E>(e: E, source: Option<u16>) -> Self
+      where E: std::error::Error + Into<ErrorType>
+    {
+        Self {
+            error: e.into(),
+            source,
+        }
+    }
+}
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(source) = self.source {
+            write!(f, "Error on line {source}: ")?
+        }
+        match &self.error {
+            ErrorType::Assembler(e) => write!(f, "AssemblerError: {e}"),
+            ErrorType::Runtime(e) => write!(f, "RuntimeError: {e}"),
+            ErrorType::Interrupt(e) => write!(f, "InterruptError: {e}"),
+            ErrorType::Halt => todo!(),
+        }
+    }
+}
+impl<E> From<E> for Error
+  where E: std::error::Error + Into<ErrorType>
+{
+    fn from(value: E) -> Self { Self::new(value, None) }
+}
+impl From<ErrorType> for Error {
+    fn from(value: ErrorType) -> Self { Self { error: value, source: None } }
+}
+impl std::error::Error for Error {}
+
+/// Output status of an instruction
+#[derive(Debug)]
+pub enum Status {
+    /// Ran successfully
+    Pass,
+    /// Ran successfully and told the computer to halt
+    Halt,
+    /// Failed
+    Fail(RuntimeError),
+    /// Result of calling some interrupt function
+    Intr(InterruptError),
+}
+impl Status {
+    pub fn result(self) -> Result<(), Error> {
+        match self {
+            Status::Pass => Ok(()),
+            Status::Halt => Err(ErrorType::Halt.into()),
+            Status::Fail(e) => Err(e.into()),
+        }
+    }
+}
+impl From<Result<(), RuntimeError>> for Status {
+    fn from(value: Result<(), RuntimeError>) -> Self {
+        if let Err(e) = value {
+            match e {
+                RuntimeError::Halt => Status::Halt,
+                e => Status::Fail(e),
+            }
+        } else {
+            Status::Pass
+        }
+    }
+}

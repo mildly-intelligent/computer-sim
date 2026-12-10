@@ -11,7 +11,7 @@ pub mod error;
 
 mod internal_prelude {
     pub use crate::prelude::*;
-    pub use crate::error::*;
+    pub use crate::error::{*, Status::*};
 }
 
 pub mod prelude {
