@@ -102,17 +102,6 @@ impl Ram {
         self.store_bytes(addr, string.to_string().chars().map(|a| a as u8).collect())
     }
 
-    fn store_program_raw(&mut self, prog: Vec<u8>) {
-        self.store_bytes(0xD000, prog);
-    }
-
-    /// Assembles and loads an asm script into the program ROM. See [crate::proc::assembler::assemble]
-    pub fn store_program(&mut self, asm: String) -> Result<(), AssemblerError> {
-        let prog = crate::proc::assembler::assemble(asm)?;
-        self.store_program_raw(prog);
-        Ok(())
-    }
-
     fn get_main_mem(&self) -> Chunk<0x8000> {
         Chunk {
             name: String::from("main"),

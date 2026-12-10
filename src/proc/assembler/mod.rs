@@ -12,13 +12,15 @@ use std::collections::HashMap;
 
 /// Possible things a line of code can be
 #[derive(Debug, PartialEq)]
-enum Line {
+pub enum Line {
     /// Instruction call
     Call(IC),
     /// Label creation
     Label(u64),
     /// Comment
     Comment,
+    /// Comment at the end of a line with a call
+    InlineComment,
     /// Blank line
     Blank,
 }
@@ -73,6 +75,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
             },
             Token::NewLabel(lbl) => calls.push(Line::Label(lbl)),
             Token::Comment => calls.push(Line::Comment),
+            Token::InlineComment => calls.push(Line::InlineComment),
             Token::Blank => calls.push(Line::Blank),
             _ => continue,
         }
@@ -125,11 +128,25 @@ fn assemble_pass3((labels, lines): (HashMap<u64, u16>, Vec<Line>)) -> Result<Vec
 }
 
 /// Assembles an assembly string into bytes
-pub fn assemble(asm: String) -> Result<Vec<u8>, AssemblerError> {
-    let tokens = tokenize::tokenize(asm)?;
+pub fn assemble(asm: &String) -> Result<Vec<u8>, AssemblerError> {
+    let tokens = tokenize::tokenize(asm.clone())?;
     let pass1 = assemble_pass1(tokens)?;
     let pass2 = assemble_pass2(pass1)?;
     let pass3 = assemble_pass3(pass2)?;
 
     Ok(pass3)
+}
+pub fn assemble_lines(asm: &String) -> Result<Vec<usize>, AssemblerError> {
+    let tokens = tokenize::tokenize(asm.clone())?;
+    let pass1 = assemble_pass1(tokens)?;
+    let line_lengths = pass1.iter()
+        .filter_map(|a| match a {
+            Line::Call(ic) => Some(ic.get_size()),
+            Line::Label(_) |
+            Line::Comment |
+            Line::Blank => Some(0),
+            Line::InlineComment => None,
+        }).collect();
+    
+    Ok(line_lengths)
 }

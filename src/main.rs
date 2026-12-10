@@ -7,7 +7,7 @@ fn main() {
     let asm = fs::read_to_string(path).expect("couldn't read file");
 
     let mut cpu = Cpu::default();
-    if let Err(e) = cpu.ram.store_program(asm) { println!("{e}") }
+    if let Err(e) = cpu.store_program(asm) { println!("{e}") }
 
     let err = cpu.run().err();
     if let Some(e) = err { println!("{e}"); }

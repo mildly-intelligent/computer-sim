@@ -1,5 +1,10 @@
 use crate::values::Value;
 
+#[allow(private_bounds)]
+pub trait ErrorTrait
+  : std::error::Error
+  + Into<ErrorType> {}
+
 #[derive(Debug, PartialEq)]
 pub enum AssemblerError {
     InvalidWord(String),
@@ -39,6 +44,7 @@ impl Into<ErrorType> for AssemblerError {
     fn into(self) -> ErrorType { ErrorType::Assembler(self) }
 }
 impl std::error::Error for AssemblerError {}
+impl ErrorTrait for AssemblerError {}
 
 #[derive(Debug, PartialEq)]
 pub enum RuntimeError {
@@ -67,6 +73,7 @@ impl Into<ErrorType> for RuntimeError {
     fn into(self) -> ErrorType { ErrorType::Runtime(self) }
 }
 impl std::error::Error for RuntimeError {}
+impl ErrorTrait for RuntimeError {}
 
 #[derive(Debug)]
 pub enum InterruptError {}
@@ -79,6 +86,7 @@ impl Into<ErrorType> for InterruptError {
     fn into(self) -> ErrorType { ErrorType::Interrupt(self) }
 }
 impl std::error::Error for InterruptError {}
+impl ErrorTrait for InterruptError {}
 
 #[derive(Debug)]
 enum ErrorType {
@@ -113,7 +121,7 @@ impl std::fmt::Display for Error {
             ErrorType::Assembler(e) => write!(f, "AssemblerError: {e}"),
             ErrorType::Runtime(e) => write!(f, "RuntimeError: {e}"),
             ErrorType::Interrupt(e) => write!(f, "InterruptError: {e}"),
-            ErrorType::Halt => todo!(),
+            ErrorType::Halt => write!(f, "Program halted"),
         }
     }
 }
@@ -135,28 +143,17 @@ pub enum Status {
     /// Ran successfully and told the computer to halt
     Halt,
     /// Failed
-    Fail(RuntimeError),
+    Fail(u16, RuntimeError),
     /// Result of calling some interrupt function
-    Intr(InterruptError),
+    Intr(u16, InterruptError),
 }
 impl Status {
     pub fn result(self) -> Result<(), Error> {
         match self {
             Status::Pass => Ok(()),
             Status::Halt => Err(ErrorType::Halt.into()),
-            Status::Fail(e) => Err(e.into()),
-        }
-    }
-}
-impl From<Result<(), RuntimeError>> for Status {
-    fn from(value: Result<(), RuntimeError>) -> Self {
-        if let Err(e) = value {
-            match e {
-                RuntimeError::Halt => Status::Halt,
-                e => Status::Fail(e),
-            }
-        } else {
-            Status::Pass
+            Status::Fail(source, e) => Err(Error::new(e, Some(source))),
+            Status::Intr(source, e) => Err(Error::new(e, Some(source))),
         }
     }
 }

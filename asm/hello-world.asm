@@ -1,11 +1,26 @@
 ; Hello world program
 ; This program should write "Hello, world!" to the start of RAM
 
+_data:
+    PUSH 0x21   ; '!'
+    PUSH 0x646C ; 'ld'
+    PUSH 0x726F ; 'or'
+    PUSH 0x5720 ; ' w'
+    PUSH 0x2C6F ; 'o,'
+    PUSH 0x6C6C ; 'll'
+    PUSH 0x6548 ; 'He'
+    RET
+
 _start:
-    MOV $0x0000 0x6548 ; 'He'
-    MOV $0x0002 0x6C6C ; 'll'
-    MOV $0x0004 0x2C6F ; 'o,'
-    MOV $0x0006 0x5720 ; ' w'
-    MOV $0x0008 0x726F ; 'or'
-    MOV $0x000A 0x646C ; 'ld'
-    MOV $0x000C 0x21   ; '!'
+    CALL _data
+
+    MOV %cx 0x6000
+    _while0:
+        POP %ax
+        MOV $%cx %ax
+
+        ADD %cx 2
+        CMP %sp 0
+        JNE _while0
+    
+    INT 0xB0

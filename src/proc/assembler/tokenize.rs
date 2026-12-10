@@ -19,6 +19,8 @@ pub enum Token {
     Operand(Box<Token>),
     /// Comment
     Comment,
+    /// Comment at the end of a line
+    InlineComment,
     /// Blank line (unused)
     Blank,
     /// Immediate value
@@ -54,6 +56,7 @@ impl Token {
             Self::Operands2(_,_)  |
             Self::Operand(_)      |
             Self::Comment         |
+            Self::InlineComment   |
             Self::Blank           |
             Self::NewLabel(_)     |
             Self::Word(_)         |
@@ -253,6 +256,7 @@ pub(super) fn tokenize_pass1(asm: String) -> Result<Vec<Token>, AssemblerError> 
     for line in lines {
         let line = line.split(';').collect::<Vec<_>>();
         let has_comment = line.len() > 1;
+        let full_comment = line[0].is_empty();
 
         let mut words = line[0]
             .trim()
@@ -263,7 +267,10 @@ pub(super) fn tokenize_pass1(asm: String) -> Result<Vec<Token>, AssemblerError> 
 
         if words.len() == 0 && !has_comment { tokens.push(Token::Blank); }
         tokens.append(&mut words);
-        if has_comment { tokens.push(Token::Comment); }
+        if has_comment {
+            if full_comment { tokens.push(Token::Comment); }
+            else { tokens.push(Token::InlineComment); }
+        }
     }
 
     Ok(tokens)

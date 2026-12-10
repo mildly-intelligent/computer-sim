@@ -34,6 +34,9 @@ pub struct Cpu {
     ip: Register,
     /// Program state
     flags: Register,
+
+    /// Stores a list of bytes per line of the cpu
+    prog_len_: Vec<usize>,
 }
 #[allow(non_snake_case)]
 impl Cpu {
@@ -108,11 +111,39 @@ impl Cpu {
     /// Sets a given flag to 0, see [Cpu::set_flag] for usage
     pub fn unset_flag(&mut self, flag: Flags) { self.set_reg(FLAGS, self.get_reg(FLAGS) & !flag) }
 
+
+
+    fn store_program_raw(&mut self, prog: Vec<u8>) {
+        self.ram.store_bytes(0xD000, prog);
+    }
+    /// Assembles and loads an asm script into the program ROM. See [crate::proc::assembler::assemble]
+    pub fn store_program(&mut self, asm: String) -> Result<(), AssemblerError> {
+        let prog = crate::proc::assembler::assemble(&asm)?;
+        self.prog_len_ = crate::proc::assembler::assemble_lines(&asm)?;
+        self.store_program_raw(prog);
+        Ok(())
+    }
+
+    fn get_line(&self) -> Option<u16> {
+        let addr: u16 = self.get_reg(IP).into();
+        let mut total = 0;
+        for (i, len) in self.prog_len_.iter().enumerate() {
+            total += len;
+            if total >= addr as usize { return Some(i as u16) }
+        }
+
+        None
+    }
+
+    fn fail(&self, e: RuntimeError) -> Status {
+        Fail(self.get_line().unwrap(), e)
+    }
+
     fn ADD(&mut self, Args2(a,b): Args2) -> Status {
         let (a, signed) = match a {
             Value::Reg(index) => (index, false),
             Value::RegI(index) => (index, true),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         if signed {
             let a_val = WordI::from_raw(self.get_reg(a));
@@ -121,7 +152,7 @@ impl Cpu {
                 Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
                 Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
-                other => return Fail(RuntimeError::TypeError(other)),
+                other => return self.fail(RuntimeError::TypeError(other)),
             };
 
             let result = i16::from(a_val) as i32 + i16::from(b) as i32;
@@ -142,7 +173,7 @@ impl Cpu {
                 Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
                 Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::Imm(imm) => imm,
-                other => return Fail(RuntimeError::TypeError(other)),
+                other => return self.fail(RuntimeError::TypeError(other)),
             };
 
             let result = u16::from(a_val) as u32 + u16::from(b) as u32;
@@ -165,7 +196,7 @@ impl Cpu {
             Value::Imm(imm) => (imm, false),
             Value::RegI(index) => (self.get_reg(index), true),
             Value::ImmI(imm) => (imm.raw().into(), true),
-            // other => return Fail(RuntimeError::TypeError(other)),
+            // other => return self.fail(RuntimeError::TypeError(other)),
         };
         let (a, b) = if signed {
             let b = match b {
@@ -173,7 +204,7 @@ impl Cpu {
                 Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
                 Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
-                other => return Fail(RuntimeError::TypeError(other)),
+                other => return self.fail(RuntimeError::TypeError(other)),
             };
             (i16::from(WordI::from_raw(a)) as i32, i16::from(b) as i32)
         } else {
@@ -182,7 +213,7 @@ impl Cpu {
                 Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
                 Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::Imm(imm) => imm,
-                other => return Fail(RuntimeError::TypeError(other)),
+                other => return self.fail(RuntimeError::TypeError(other)),
             };
             (u16::from(a) as i32, u16::from(b) as i32)
         };
@@ -196,7 +227,7 @@ impl Cpu {
     fn DEC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(a, self.get_reg(a) - 1);
 
@@ -206,7 +237,7 @@ impl Cpu {
     fn INC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(a, self.get_reg(a) + 1);
 
@@ -215,7 +246,7 @@ impl Cpu {
     // fn INT(&mut self, Args1(a): Args1) -> Status {
     //     let a = match a {
     //         Value::Imm(value) => value,
-    //         other => return Fail(RuntimeError::TypeError(other)),
+    //         other => return self.fail(RuntimeError::TypeError(other)),
     //     };
     //
     //     Pass
@@ -226,7 +257,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -242,7 +273,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -258,7 +289,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -273,7 +304,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -288,7 +319,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -303,7 +334,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -318,7 +349,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -332,7 +363,7 @@ impl Cpu {
                     Value::Reg(regB) => self.set_reg(regA, self.get_reg(regB)),
                     Value::Imm(imm) => self.set_reg(regA, imm.into()),
                     Value::Addr(addr) => self.set_reg(regA, self.ram.get_word(addr.into()).into()),
-                    other => return Fail(RuntimeError::TypeError(other)),
+                    other => return self.fail(RuntimeError::TypeError(other)),
                 }
             },
             Value::RegI(regA) => {
@@ -341,7 +372,7 @@ impl Cpu {
                     Value::RegI(regB) => self.set_reg(regA, self.get_reg(regB)),
                     Value::ImmI(imm) => self.set_reg(regA, imm.raw().into()),
                     Value::Addr(addr) => self.set_reg(regA, self.ram.get_word(addr.into()).into()),
-                    other => return Fail(RuntimeError::TypeError(other)),
+                    other => return self.fail(RuntimeError::TypeError(other)),
                 }
             }
             Value::Addr(addr) => {
@@ -350,7 +381,7 @@ impl Cpu {
                     Value::RegI(regB)  => self.ram.store_word(addr.into(), self.get_reg(regB)),
                     Value::Imm(imm)  => self.ram.store_word(addr.into(), imm.into()),
                     Value::ImmI(imm) => self.ram.store_word(addr.into(), imm.raw().into()),
-                    other => return Fail(RuntimeError::TypeError(other)),
+                    other => return self.fail(RuntimeError::TypeError(other)),
                 }
             },
             Value::RegAddr(index) => {
@@ -360,10 +391,10 @@ impl Cpu {
                     Value::RegI(regB)  => self.ram.store_word(addr.into(), self.get_reg(regB)),
                     Value::Imm(imm)  => self.ram.store_word(addr.into(), imm.into()),
                     Value::ImmI(imm) => self.ram.store_word(addr.into(), imm.raw().into()),
-                    other => return Fail(RuntimeError::TypeError(other)),
+                    other => return self.fail(RuntimeError::TypeError(other)),
                 }
             },
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         }
 
         Pass
@@ -375,7 +406,7 @@ impl Cpu {
         match a {
             Value::Reg(index)  => self.set_reg(index, val),
             Value::Addr(addr) => self.ram.store_word(addr.into(), val),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         }
 
         Pass
@@ -386,9 +417,9 @@ impl Cpu {
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(index) => self.ram.get_word(self.get_reg(index).into()).into(),
             Value::Imm(value) => value,
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
-        if self.sp.get() >= 0xC000 { return Fail(RuntimeError::StackOverflow) }
+        if self.sp.get() >= 0xC000 { return self.fail(RuntimeError::StackOverflow) }
         self.ram.store_word((self.get_reg(SP)).into(), a);
         self.sp += 2;
 
@@ -397,7 +428,7 @@ impl Cpu {
     fn REM(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         let a_val = self.get_reg(a);
         let b = match b {
@@ -405,7 +436,7 @@ impl Cpu {
             Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
 
         
@@ -418,7 +449,7 @@ impl Cpu {
         let (a, signed) = match a {
             Value::Reg(index) => (index, false),
             Value::RegI(index) => (index, true),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         if signed {
             let a_val = WordI::from_raw(self.get_reg(a));
@@ -427,7 +458,7 @@ impl Cpu {
                 Value::Addr(adr) => WordI::from_raw(self.ram.get_word(adr.into()).into()),
                 Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
-                other => return Fail(RuntimeError::TypeError(other)),
+                other => return self.fail(RuntimeError::TypeError(other)),
             };
 
             let result = i16::from(a_val) as i32 - i16::from(b) as i32;
@@ -448,7 +479,7 @@ impl Cpu {
                 Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
                 Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
                 Value::Imm(imm) => imm,
-                other => return Fail(RuntimeError::TypeError(other)),
+                other => return self.fail(RuntimeError::TypeError(other)),
             };
 
             let result = u16::from(a_val) as u32 - u16::from(b) as u32;
@@ -468,7 +499,7 @@ impl Cpu {
             Value::RegI(index) =>    {
                 self.set_reg(index, (-WordI::from(self.get_reg_signed(index))).raw().into());
             }
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         }
 
         Pass
@@ -480,7 +511,7 @@ impl Cpu {
             Value::Imm(imm) => imm,
             Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
             Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
-            other => return Fail(RuntimeError::TypeError(other)),
+            other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
@@ -602,9 +633,9 @@ impl Cpu {
         }
     }
 
-    pub fn run(&mut self) -> Result<(), RuntimeError> {
-        for _ in 0..500 {
-        // loop {
+    pub fn run(&mut self) -> Result<(), Error> {
+        // for _ in 0..500 {
+        loop {
             // #[cfg(debug_assertions)] println!("{self}");
             let call = self.read_instruction()?;
             let status = self.run_call(call);
@@ -612,7 +643,8 @@ impl Cpu {
             match status {
                 Pass => (),
                 Halt => break,
-                Fail(e) => Err(e)?,
+                Fail(source, e) => return Err(Error::new(e, Some(source))),
+                Intr(source, e) => return Err(Error::new(e, Some(source))),
             }
         }
 
@@ -630,6 +662,8 @@ impl Default for Cpu {
             sp: Register {index: 4, high: 0x80, low: 0x00},
             ip: Register::new(5),
             flags: Register::new(6),
+            
+            prog_len_: Vec::new(),
         }
     }
 }
