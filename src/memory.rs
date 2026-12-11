@@ -19,7 +19,7 @@ use MemOp::*;
 /// Memory has three sections:
 /// - $0x0000-$0x5FFF - Main memory
 /// - $0x6000-$0x7FFF - Output
-/// - $0x8000-$0xB999 - Stack memory
+/// - $0x8000-$0xBFFF - Stack memory
 /// - $0xC000-$0xCFFD - Call Stack
 /// - $0xCFFE-$0xCFFF - Call Stack Pointer
 /// - $0xD000-$0xFFFF - Program memory
