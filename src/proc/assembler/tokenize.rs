@@ -363,6 +363,7 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, Assem
             Token::NewLabel(_) => Ok(token.clone()),
             Token::Blank    |
             Token::Comment => Ok(token.clone()),
+            Token::InlineComment => Ok(token.clone()),
             _ => Err(AssemblerError::SyntaxError(token.clone())),
         }?);
 

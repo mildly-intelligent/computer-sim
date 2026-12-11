@@ -8,7 +8,8 @@ pub const SIZE: usize = 2usize.pow(16);
 
 /// Class to store the Random Access Memory.
 /// Memory has three sections:
-/// - $0x0000-$0x7FFF - Main memory
+/// - $0x0000-$0x5FFF - Main memory
+/// - $0x6000-$0x7FFF - Output
 /// - $0x8000-$0xB999 - Stack memory
 /// - $0xC000-$0xCFFD - Call Stack
 /// - $0xCFFE-$0xCFFF - Call Stack Pointer
@@ -102,10 +103,10 @@ impl Ram {
         self.store_bytes(addr, string.to_string().chars().map(|a| a as u8).collect())
     }
 
-    fn get_main_mem(&self) -> Chunk<0x8000> {
+    fn get_main_mem(&self) -> Chunk<0x6000> {
         Chunk {
             name: String::from("main"),
-            data: self.0[0x0000..0x8000].try_into().unwrap(),
+            data: self.0[0x0000..0x6000].try_into().unwrap(),
         }
     }
     fn get_stack_mem(&self) -> Chunk<0x4000> {

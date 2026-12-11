@@ -119,10 +119,11 @@ These function similar to `JMP` but will only trigger if some condition is met
 ## Memory
 
 The computer's ram is what stores long-term data. It is split into 4 sections:
-- **`$0x0000` - `$0x7FFF` - Main memory, can store arbitrary data at an arbitrary position using `MOV`.
-- **`$0x8000` - `$0xBFFF` - Stack, see [here](#stack)
-- **`$0xC000` - `$0xCFFE` - Call stack, see [here](#call-stack)
-- **`$0xD000` - `$0xFFFF` - Program ROM, stores the assembled machine code
+- **`$0x0000` - `$0x5FFF`** - Main memory, can store arbitrary data at an arbitrary position using `MOV`.
+- **`$0x6000` - `$0x7FFF`** - Output, used by [interrupts](#interrupts)
+- **`$0x8000` - `$0xBFFF`** - Stack, see [here](#stack)
+- **`$0xC000` - `$0xCFFE`** - Call stack, see [here](#call-stack)
+- **`$0xD000` - `$0xFFFF`** - Program ROM, stores the assembled machine code
 
 ### Stack
 

@@ -19,8 +19,6 @@ pub enum Line {
     Label(u64),
     /// Comment
     Comment,
-    /// Comment at the end of a line with a call
-    InlineComment,
     /// Blank line
     Blank,
 }
@@ -75,7 +73,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
             },
             Token::NewLabel(lbl) => calls.push(Line::Label(lbl)),
             Token::Comment => calls.push(Line::Comment),
-            Token::InlineComment => calls.push(Line::InlineComment),
+            Token::InlineComment => (),
             Token::Blank => calls.push(Line::Blank),
             _ => continue,
         }
@@ -139,13 +137,13 @@ pub fn assemble(asm: &String) -> Result<Vec<u8>, AssemblerError> {
 pub fn assemble_lines(asm: &String) -> Result<Vec<usize>, AssemblerError> {
     let tokens = tokenize::tokenize(asm.clone())?;
     let pass1 = assemble_pass1(tokens)?;
+    pass1.iter().for_each(|a| if matches!(a, Line::Call(_)) {println!("CALL")} else {println!("{a:#?}")});
     let line_lengths = pass1.iter()
-        .filter_map(|a| match a {
-            Line::Call(ic) => Some(ic.get_size()),
+        .map(|a| match a {
+            Line::Call(ic) => ic.get_size(),
             Line::Label(_) |
             Line::Comment |
-            Line::Blank => Some(0),
-            Line::InlineComment => None,
+            Line::Blank => 0,
         }).collect();
     
     Ok(line_lengths)

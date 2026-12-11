@@ -16,7 +16,7 @@ mod internal_prelude {
 
 pub mod prelude {
     pub use crate::cpu::{Cpu, registers::*};
-    pub use crate::proc::{IS, InstructionCall, assembler::assemble};
+    pub use crate::proc::{Interrupt, IS, InstructionCall, assembler::assemble};
     pub use crate::memory::{Ram, Register, Flags};
     pub use crate::values::*;
 }

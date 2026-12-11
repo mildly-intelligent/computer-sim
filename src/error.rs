@@ -49,22 +49,26 @@ impl ErrorTrait for AssemblerError {}
 #[derive(Debug, PartialEq)]
 pub enum RuntimeError {
     UnknownOpCode(u8),
+    UnknownInterrupt(u8),
     MalformedTypeByte(u8),
     WrongNumberArgs{expect: usize, got: usize},
     StackOverflow,
     InstructionOverflow,
     TypeError(Value),
+    PopEmptyStack,
     Halt,
 }
 impl std::fmt::Display for RuntimeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnknownOpCode(op) => write!(f, "The instruction code '0x{op:02X}' does not exist"),
+            Self::UnknownInterrupt(code) => write!(f, "The interrupt '0b{code:05b}' does not exist"),
             Self::MalformedTypeByte(types) => write!(f, "The type byte '0b{types:04b}' is malformed"),
             Self::WrongNumberArgs { expect, got } => write!(f, "Expected '{expect}' args, got '{got}'"),
-            Self::StackOverflow => write!(f, "Stack Overflow"),
+            Self::StackOverflow =>  write!(f, "Stack Overflow"),
             Self::InstructionOverflow => write!(f, "Instruction pointer Overflow"),
             Self::TypeError(arg) => write!(f, "Argument type `{arg}` is not acceptable for this instruction"),
+            Self::PopEmptyStack => write!(f, "Attempted to pop on an empty stack"),
             Self::Halt => write!(f, "Program halted"),
         }
     }
@@ -76,10 +80,10 @@ impl std::error::Error for RuntimeError {}
 impl ErrorTrait for RuntimeError {}
 
 #[derive(Debug)]
-pub enum InterruptError {}
+pub struct InterruptError(pub u8);
 impl std::fmt::Display for InterruptError {
-    fn fmt(&self, _f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        todo!()
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Program exited with code '{:X}'", self.0)
     }
 }
 impl Into<ErrorType> for InterruptError {
@@ -145,7 +149,7 @@ pub enum Status {
     /// Failed
     Fail(u16, RuntimeError),
     /// Result of calling some interrupt function
-    Intr(u16, InterruptError),
+    Intr(InterruptError),
 }
 impl Status {
     pub fn result(self) -> Result<(), Error> {
@@ -153,7 +157,7 @@ impl Status {
             Status::Pass => Ok(()),
             Status::Halt => Err(ErrorType::Halt.into()),
             Status::Fail(source, e) => Err(Error::new(e, Some(source))),
-            Status::Intr(source, e) => Err(Error::new(e, Some(source))),
+            Status::Intr(e) => Err(Error::new(e, None)),
         }
     }
 }

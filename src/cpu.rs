@@ -126,7 +126,7 @@ impl Cpu {
 
     fn get_line(&self) -> Option<u16> {
         let addr: u16 = self.get_reg(IP).into();
-        let mut total = 0;
+        let mut total = 4; // Start at 4 to account for `JMP _start`
         for (i, len) in self.prog_len_.iter().enumerate() {
             total += len;
             if total >= addr as usize { return Some(i as u16) }
@@ -243,14 +243,16 @@ impl Cpu {
 
         Pass
     }
-    // fn INT(&mut self, Args1(a): Args1) -> Status {
-    //     let a = match a {
-    //         Value::Imm(value) => value,
-    //         other => return self.fail(RuntimeError::TypeError(other)),
-    //     };
-    //
-    //     Pass
-    // }
+    fn INT(&mut self, Args1(a): Args1) -> Status {
+        let a: u16 = match a {
+            Value::Imm(value) => value.into(),
+            other => return self.fail(RuntimeError::TypeError(other)),
+        };
+
+        Interrupt::try_from(a as u8)
+            .and_then(|a| Ok(a.call(self)))
+            .unwrap_or_else(|a| self.fail(a))
+    }
     fn JMP(&mut self, Args1(a): Args1) -> Status {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
@@ -402,12 +404,16 @@ impl Cpu {
     // pub fn NEG(&mut self) {todo!()}
     fn NOP(&mut self, _: Args0) -> Status { Pass }
     fn POP(&mut self, Args1(a): Args1) -> Status {
+        self.set_reg(SP, self.get_reg(SP)-2);
+        if self.get_reg(SP) < 0x8000 { return self.fail(RuntimeError::PopEmptyStack) }
+
         let val = self.ram.get_word(self.sp.into()).into();
         match a {
             Value::Reg(index)  => self.set_reg(index, val),
             Value::Addr(addr) => self.ram.store_word(addr.into(), val),
             other => return self.fail(RuntimeError::TypeError(other)),
         }
+
 
         Pass
     }
@@ -421,7 +427,7 @@ impl Cpu {
         };
         if self.sp.get() >= 0xC000 { return self.fail(RuntimeError::StackOverflow) }
         self.ram.store_word((self.get_reg(SP)).into(), a);
-        self.sp += 2;
+        self.set_reg(SP, self.get_reg(SP)+2);
 
         Pass
     }
@@ -630,6 +636,7 @@ impl Cpu {
             IS::NEG =>  self.NEG(call.args.try_into().unwrap()),
             IS::CALL => self.CALL(call.args.try_into().unwrap()),
             IS::RET =>  self.RET(call.args.try_into().unwrap()),
+            IS::INT =>  self.INT(call.args.try_into().unwrap()),
         }
     }
 
@@ -644,7 +651,7 @@ impl Cpu {
                 Pass => (),
                 Halt => break,
                 Fail(source, e) => return Err(Error::new(e, Some(source))),
-                Intr(source, e) => return Err(Error::new(e, Some(source))),
+                Intr(e) => return Err(Error::new(e, None)),
             }
         }
 

@@ -2,10 +2,13 @@
 pub mod assembler;
 /// Encapsulates instruction sets and other instruction related things
 mod instructions;
+/// Stores the cpu interrupts and their functions
+mod interrupts;
 
 use crate::internal_prelude::*;
 
 pub use instructions::InstructionSet as IS;
+pub use interrupts::Interrupt;
 use std::fmt::Display;
 
 /// Similar to [Args] however, the key difference is that

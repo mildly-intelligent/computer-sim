@@ -21,7 +21,7 @@ impl Instruction {
         }
     }
 }
-const FLIPPY_FLOPPY: [Instruction; 21] = [
+const FLIPPY_FLOPPY: [Instruction; 22] = [
     Instruction::new(IS::NOP,  "NOP",  0x00, 0),
 
     Instruction::new(IS::MOV,  "MOV",  0x01, 2),
@@ -29,6 +29,7 @@ const FLIPPY_FLOPPY: [Instruction; 21] = [
     Instruction::new(IS::POP,  "POP",  0x03, 1),
     Instruction::new(IS::CALL, "CALL", 0x04, 1),
     Instruction::new(IS::RET,  "RET",  0x05, 0),
+    Instruction::new(IS::INT,  "INT",  0x06, 1),
 
     Instruction::new(IS::ADD,  "ADD",  0x10, 2),
     Instruction::new(IS::SUB,  "SUB",  0x11, 2),
@@ -80,6 +81,7 @@ pub enum InstructionSet {
     POP =  0x03,
     CALL = 0x04,
     RET =  0x05,
+    INT =  0x06,
 
     ADD =  0x10,
     SUB =  0x11,

@@ -20,7 +20,8 @@ _start:
         MOV $%cx %ax
 
         ADD %cx 2
-        CMP %sp 0
+        CMP %sp 0x8000
         JNE _while0
     
-    INT 0xB0
+    INT 0x10
+    HLT
