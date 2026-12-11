@@ -6,6 +6,15 @@ use std::fmt::{self, Display, UpperHex};
 /// Large enough to be accessed with a 16-bit address
 pub const SIZE: usize = 2usize.pow(16);
 
+type MemResult<T> = std::result::Result<T, RuntimeError>;
+
+#[derive(Clone, Copy)]
+enum MemOp {
+    Read,
+    Write,
+}
+use MemOp::*;
+
 /// Class to store the Random Access Memory.
 /// Memory has three sections:
 /// - $0x0000-$0x5FFF - Main memory
@@ -16,14 +25,45 @@ pub const SIZE: usize = 2usize.pow(16);
 /// - $0xD000-$0xFFFF - Program memory
 pub struct Ram(pub [u8; SIZE]);
 impl Ram {
+    fn check_byte(op: MemOp, addr: u16) -> MemResult<()> {
+        let (r, w) = match addr {
+            0x0000..=0x5FFF => (true,  true ), // RW
+            0x6000..=0x7FFF => (false, true ), // -W
+            0x8000..=0xBFFF => (true,  false), // R-
+            0xC000..=0xCFFD => (false, false), // --
+            0xCFFE..=0xCFFF => (false, false), // --
+            0xD000..=0xFFFF => (true,  false), // R-
+        };
+
+        if let Read = op && !r {
+            Err(RuntimeError::ForbiddenMemoryRead(addr))?
+        } else if let Write = op && !w {
+            Err(RuntimeError::ForbiddenMemoryWrite(addr))?
+        } else {
+            Ok(())
+        }
+    }
+    fn check(op: MemOp, addrs: std::ops::Range<u16>) -> MemResult<()> {
+        for addr in addrs {
+            Self::check_byte(op, addr)?
+        }
+        Ok(())
+    }
+
     /// Gets the byte at `addr`
     /// ## Example
     /// ```
     /// let mut ram = computer::memory::Ram::default();
     /// ram.store(0x0050, 0x42);
-    /// assert_eq!(ram.get(0x0050), 0x42);
+    /// assert_eq!(ram.get(0x0050), Ok(0x42));
     /// ```
-    pub fn get(&self, addr: u16) -> u8 {
+    pub fn get(&self, addr: u16) -> MemResult<u8> {
+        unsafe {
+            Self::check_byte(Read, 0x0000)
+                .and(Ok(self.get_unchecked(addr)))
+        }
+    }
+    pub unsafe fn get_unchecked(&self, addr: u16) -> u8 {
         self.0[addr as usize]
     }
 
@@ -33,9 +73,15 @@ impl Ram {
     /// let mut ram = computer::memory::Ram::default();
     /// ram.store(0x0050, 0x42);
     /// ram.store(0x0051, 0x37);
-    /// assert_eq!(ram.get_word(0x0050), 0x3742);
+    /// assert_eq!(ram.get_word(0x0050), Ok(0x3742));
     /// ```
-    pub fn get_word(&self, addr: u16) -> u16 {
+    pub fn get_word(&self, addr: u16) -> MemResult<u16> {
+        unsafe {
+            Self::check(Read, addr..addr+1)
+                .and(Ok(self.get_word_unchecked(addr)))
+        }
+    }
+    pub unsafe fn get_word_unchecked(&self, addr: u16) -> u16 {
         ((self.0[addr as usize + 1] as u16) << 8) + self.0[addr as usize] as u16
     }
 
@@ -45,18 +91,17 @@ impl Ram {
     /// use computer::prelude::*;
     /// let mut ram = Ram::default();
     /// ram.store_string(0x3200, "mrraow~~");
-    /// assert_eq!(ram.get_bytes(0x3200, 8), vec![b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'~']);
+    /// assert_eq!(ram.get_bytes(0x3200, 8), Ok(vec![b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'~']));
     /// ```
-    pub fn get_bytes(&self, addr: u16, bytes: usize) -> Vec<u8> {
+    pub fn get_bytes(&self, addr: u16, bytes: usize) -> MemResult<Vec<u8>> {
+        unsafe {
+            Self::check(Read, addr..addr+(bytes as u16))
+                .and(Ok(self.get_bytes_unchecked(addr, bytes)))
+        }
+    }
+    pub unsafe fn get_bytes_unchecked(&self, addr: u16, bytes: usize) -> Vec<u8> {
         let addr = addr as usize;
         self.0.to_vec()[addr..addr+bytes].to_vec()
-    }
-
-    /// Reads two-byte value at `addr` into the register `reg`
-    #[deprecated]
-    pub fn load_reg(&self, addr:u16, reg: &mut Register) {
-        reg.low = self.get(addr);
-        reg.high = self.get(addr+1);
     }
 
     /// Stores a byte `value` at some `addr`
@@ -64,9 +109,15 @@ impl Ram {
     /// ```
     /// let mut ram = computer::memory::Ram::default();
     /// ram.store(0x0050, 0x42);
-    /// assert_eq!(ram.get(0x0050), 0x42);
+    /// assert_eq!(ram.get(0x0050), Ok(0x42));
     /// ```
-    pub fn store(&mut self, addr: u16, value: u8) {
+    pub fn store(&mut self, addr: u16, value: u8) -> MemResult<()> {
+        unsafe {
+            Self::check_byte(Write, addr)
+                .and(Ok(self.store_unchecked(addr, value)))
+        }
+    }
+    pub unsafe fn store_unchecked(&mut self, addr: u16, value: u8) {
         self.0[addr as usize] = value;
     }
 
@@ -75,10 +126,16 @@ impl Ram {
     /// ```
     /// let mut ram = computer::memory::Ram::default();
     /// ram.store_word(0x0050, computer::values::WordU::from(0x4237));
-    /// assert_eq!(ram.get(0x0050), 0x37);
-    /// assert_eq!(ram.get(0x0051), 0x42);
+    /// assert_eq!(ram.get(0x0050), Ok(0x37));
+    /// assert_eq!(ram.get(0x0051), Ok(0x42));
     /// ```
-    pub fn store_word(&mut self, addr: u16, value: WordU) {
+    pub fn store_word(&mut self, addr: u16, value: WordU) -> MemResult<()> {
+        unsafe {
+            Self::check(Write, addr..addr+1)
+                .and(Ok(self.store_word_unchecked(addr, value)))
+        }
+    }
+    pub unsafe fn store_word_unchecked(&mut self, addr: u16, value: WordU) {
         self.0[addr as usize] = value.low();
         self.0[addr as usize + 1] = value.high();
     }
@@ -89,17 +146,23 @@ impl Ram {
     /// use computer::prelude::*;
     /// let mut ram = Ram::default();
     /// ram.store_bytes(0x0012, vec![3, 1, 4]);
-    /// assert_eq!(ram.get_bytes(0x0012, 3), vec![3, 1, 4]);
+    /// assert_eq!(ram.get_bytes(0x0012, 3), Ok(vec![3, 1, 4]));
     /// ```
-    pub fn store_bytes(&mut self, addr: u16, bytes: Vec<u8>) {
+    pub fn store_bytes(&mut self, addr: u16, bytes: Vec<u8>) -> MemResult<()> {
+        unsafe {
+            Self::check(Write, addr..addr+(bytes.len() as u16))
+                .and(Ok(self.store_bytes_unchecked(addr, bytes)))
+        }
+    }
+    pub unsafe fn store_bytes_unchecked(&mut self, addr: u16, bytes: Vec<u8>) {
         for (i, byte) in bytes.iter().enumerate() {
-            self.store(i as u16 + addr, *byte);
+            unsafe { self.store_unchecked(i as u16 + addr, *byte); }
         }
     }
 
     /// Stores a string into memory at a given `addr`.
     /// This function is a wrapper of [Ram::store_bytes] therefore usage is near identical.
-    pub fn store_string(&mut self, addr: u16, string: impl ToString) {
+    pub fn store_string(&mut self, addr: u16, string: impl ToString) -> MemResult<()> {
         self.store_bytes(addr, string.to_string().chars().map(|a| a as u8).collect())
     }
 
@@ -147,10 +210,6 @@ impl UpperHex for Ram {
         let stack_mem = self.get_stack_mem();
         fmt::UpperHex::fmt(&stack_mem, f)?;
         if !stack_mem.is_empty() { write!(f, "\n\n")? }
-
-        let call_stack_mem = self.get_call_stack_mem();
-        fmt::UpperHex::fmt(&call_stack_mem, f)?;
-        if !call_stack_mem.is_empty() { write!(f, "\n\n")? }
         
         fmt::UpperHex::fmt(&self.get_program_mem(), f)?;
 

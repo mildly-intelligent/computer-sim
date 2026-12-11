@@ -1,3 +1,5 @@
+#![allow(unsafe_op_in_unsafe_fn)]
+
 use std::fmt::Display;
 
 use crate::internal_prelude::*;
@@ -114,7 +116,7 @@ impl Cpu {
 
 
     fn store_program_raw(&mut self, prog: Vec<u8>) {
-        self.ram.store_bytes(0xD000, prog);
+        unsafe { self.ram.store_bytes_unchecked(0xD000, prog); }
     }
     /// Assembles and loads an asm script into the program ROM. See [crate::proc::assembler::assemble]
     pub fn store_program(&mut self, asm: String) -> Result<(), AssemblerError> {
@@ -139,7 +141,7 @@ impl Cpu {
         Fail(self.get_line().unwrap(), e)
     }
 
-    fn ADD(&mut self, Args2(a,b): Args2) -> Status {
+    unsafe fn ADD(&mut self, Args2(a,b): Args2) -> Status {
         let (a, signed) = match a {
             Value::Reg(index) => (index, false),
             Value::RegI(index) => (index, true),
@@ -149,8 +151,8 @@ impl Cpu {
             let a_val = WordI::from_raw(self.get_reg(a));
             let b = match b {
                 Value::RegI(reg) => self.get_reg_signed(reg),
-                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Addr(adr) => self.ram.get_word_unchecked(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
                 other => return self.fail(RuntimeError::TypeError(other)),
             };
@@ -170,8 +172,8 @@ impl Cpu {
             let a_val = self.get_reg(a);
             let b = match b {
                 Value::Reg(reg) => self.get_reg(reg),
-                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Addr(adr) => self.ram.get_word_unchecked(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
                 Value::Imm(imm) => imm,
                 other => return self.fail(RuntimeError::TypeError(other)),
             };
@@ -188,11 +190,11 @@ impl Cpu {
 
         Pass
     }
-    fn CMP(&mut self, Args2(a, b): Args2) -> Status {
+    unsafe fn CMP(&mut self, Args2(a, b): Args2) -> Status {
         let (a, signed) = match a {
             Value::Reg(reg)  => (self.get_reg(reg), false),
-            Value::Addr(adr) => (self.ram.get_word(adr.into()).into(), false),
-            Value::RegAddr(reg) => (self.ram.get_word(self.get_reg(reg).into()).into(), false),
+            Value::Addr(adr) => (self.ram.get_word_unchecked(adr.into()).into(), false),
+            Value::RegAddr(reg) => (self.ram.get_word_unchecked(self.get_reg(reg).into()).into(), false),
             Value::Imm(imm) => (imm, false),
             Value::RegI(index) => (self.get_reg(index), true),
             Value::ImmI(imm) => (imm.raw().into(), true),
@@ -201,8 +203,8 @@ impl Cpu {
         let (a, b) = if signed {
             let b = match b {
                 Value::RegI(reg)  => self.get_reg_signed(reg),
-                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Addr(adr) => self.ram.get_word_unchecked(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
                 other => return self.fail(RuntimeError::TypeError(other)),
             };
@@ -210,8 +212,8 @@ impl Cpu {
         } else {
             let b = match b {
                 Value::Reg(reg)  => self.get_reg(reg),
-                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Addr(adr) => self.ram.get_word_unchecked(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
                 Value::Imm(imm) => imm,
                 other => return self.fail(RuntimeError::TypeError(other)),
             };
@@ -224,7 +226,7 @@ impl Cpu {
 
         Pass
     }
-    fn DEC(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn DEC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             other => return self.fail(RuntimeError::TypeError(other)),
@@ -233,8 +235,8 @@ impl Cpu {
 
         Pass
     }
-    fn HLT(&mut self, _: Args0) -> Status { Halt }
-    fn INC(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn HLT(&mut self, _: Args0) -> Status { Halt }
+    unsafe fn INC(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             other => return self.fail(RuntimeError::TypeError(other)),
@@ -243,7 +245,7 @@ impl Cpu {
 
         Pass
     }
-    fn INT(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn INT(&mut self, Args1(a): Args1) -> Status {
         let a: u16 = match a {
             Value::Imm(value) => value.into(),
             other => return self.fail(RuntimeError::TypeError(other)),
@@ -253,19 +255,19 @@ impl Cpu {
             .and_then(|a| Ok(a.call(self)))
             .unwrap_or_else(|a| self.fail(a))
     }
-    fn JMP(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn JMP(&mut self, Args1(a): Args1) -> Status {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
-    fn JE(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn JE(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::EQ) { return Pass }
         self.unset_flag(Flags::EQ);
         
@@ -273,15 +275,15 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
-    fn JNE(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn JNE(&mut self, Args1(a): Args1) -> Status {
         if self.get_flag(Flags::EQ) { return Pass }
         self.unset_flag(Flags::EQ);
         
@@ -289,82 +291,82 @@ impl Cpu {
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
-    fn JG(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn JG(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::GT) { return Pass }
         self.unset_flag(Flags::GT);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
-    fn JL(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn JL(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::LT) { return Pass }
         self.unset_flag(Flags::LT);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
-    fn JO(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn JO(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::OF) { return Pass }
         self.unset_flag(Flags::OF);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
-    fn JZ(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn JZ(&mut self, Args1(a): Args1) -> Status {
         if !self.get_flag(Flags::ZF) { return Pass }
         self.unset_flag(Flags::ZF);
 
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
         Pass
     }
-    fn MOV(&mut self, Args2(a, b): Args2) -> Status {
+    unsafe fn MOV(&mut self, Args2(a, b): Args2) -> Status {
         match a {
             Value::Reg(regA) => {
                 self.unset_flag(Flags::RS << regA as u16);
                 match b {
                     Value::Reg(regB) => self.set_reg(regA, self.get_reg(regB)),
                     Value::Imm(imm) => self.set_reg(regA, imm.into()),
-                    Value::Addr(addr) => self.set_reg(regA, self.ram.get_word(addr.into()).into()),
+                    Value::Addr(addr) => self.set_reg(regA, self.ram.get_word_unchecked(addr.into()).into()),
                     other => return self.fail(RuntimeError::TypeError(other)),
                 }
             },
@@ -373,26 +375,26 @@ impl Cpu {
                 match b {
                     Value::RegI(regB) => self.set_reg(regA, self.get_reg(regB)),
                     Value::ImmI(imm) => self.set_reg(regA, imm.raw().into()),
-                    Value::Addr(addr) => self.set_reg(regA, self.ram.get_word(addr.into()).into()),
+                    Value::Addr(addr) => self.set_reg(regA, self.ram.get_word_unchecked(addr.into()).into()),
                     other => return self.fail(RuntimeError::TypeError(other)),
                 }
             }
             Value::Addr(addr) => {
                 match b {
-                    Value::Reg(regB)   => self.ram.store_word(addr.into(), self.get_reg(regB).into()),
-                    Value::RegI(regB)  => self.ram.store_word(addr.into(), self.get_reg(regB)),
-                    Value::Imm(imm)  => self.ram.store_word(addr.into(), imm.into()),
-                    Value::ImmI(imm) => self.ram.store_word(addr.into(), imm.raw().into()),
+                    Value::Reg(regB)   => self.ram.store_word_unchecked(addr.into(), self.get_reg(regB).into()),
+                    Value::RegI(regB)  => self.ram.store_word_unchecked(addr.into(), self.get_reg(regB)),
+                    Value::Imm(imm)  => self.ram.store_word_unchecked(addr.into(), imm.into()),
+                    Value::ImmI(imm) => self.ram.store_word_unchecked(addr.into(), imm.raw().into()),
                     other => return self.fail(RuntimeError::TypeError(other)),
                 }
             },
             Value::RegAddr(index) => {
                 let addr = self.get_reg(index);
                 match b {
-                    Value::Reg(regB)   => self.ram.store_word(addr.into(), self.get_reg(regB).into()),
-                    Value::RegI(regB)  => self.ram.store_word(addr.into(), self.get_reg(regB)),
-                    Value::Imm(imm)  => self.ram.store_word(addr.into(), imm.into()),
-                    Value::ImmI(imm) => self.ram.store_word(addr.into(), imm.raw().into()),
+                    Value::Reg(regB)   => self.ram.store_word_unchecked(addr.into(), self.get_reg(regB).into()),
+                    Value::RegI(regB)  => self.ram.store_word_unchecked(addr.into(), self.get_reg(regB)),
+                    Value::Imm(imm)  => self.ram.store_word_unchecked(addr.into(), imm.into()),
+                    Value::ImmI(imm) => self.ram.store_word_unchecked(addr.into(), imm.raw().into()),
                     other => return self.fail(RuntimeError::TypeError(other)),
                 }
             },
@@ -401,37 +403,37 @@ impl Cpu {
 
         Pass
     }
-    // pub fn NEG(&mut self) {todo!()}
-    fn NOP(&mut self, _: Args0) -> Status { Pass }
-    fn POP(&mut self, Args1(a): Args1) -> Status {
+    // pub unsafe fn NEG(&mut self) {todo!()}
+    unsafe fn NOP(&mut self, _: Args0) -> Status { Pass }
+    unsafe fn POP(&mut self, Args1(a): Args1) -> Status {
         self.set_reg(SP, self.get_reg(SP)-2);
         if self.get_reg(SP) < 0x8000 { return self.fail(RuntimeError::PopEmptyStack) }
 
-        let val = self.ram.get_word(self.sp.into()).into();
+        let val = self.ram.get_word_unchecked(self.sp.into()).into();
         match a {
             Value::Reg(index)  => self.set_reg(index, val),
-            Value::Addr(addr) => self.ram.store_word(addr.into(), val),
+            Value::Addr(addr) => self.ram.store_word_unchecked(addr.into(), val),
             other => return self.fail(RuntimeError::TypeError(other)),
         }
 
 
         Pass
     }
-    fn PUSH(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn PUSH(&mut self, Args1(a): Args1) -> Status {
         let a = match a {
             Value::Reg(index)  => self.get_reg(index),
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(index) => self.ram.get_word(self.get_reg(index).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(index) => self.ram.get_word_unchecked(self.get_reg(index).into()).into(),
             Value::Imm(value) => value,
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         if self.sp.get() >= 0xC000 { return self.fail(RuntimeError::StackOverflow) }
-        self.ram.store_word((self.get_reg(SP)).into(), a);
+        unsafe { self.ram.store_word_unchecked((self.get_reg(SP)).into(), a); }
         self.set_reg(SP, self.get_reg(SP)+2);
 
         Pass
     }
-    fn REM(&mut self, Args2(a,b): Args2) -> Status {
+    unsafe fn REM(&mut self, Args2(a,b): Args2) -> Status {
         let a = match a {
             Value::Reg(index) => index,
             other => return self.fail(RuntimeError::TypeError(other)),
@@ -439,8 +441,8 @@ impl Cpu {
         let a_val = self.get_reg(a);
         let b = match b {
             Value::Reg(reg) => self.get_reg(reg),
-            Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(adr) => self.ram.get_word_unchecked(adr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             Value::Imm(imm) => imm,
             other => return self.fail(RuntimeError::TypeError(other)),
         };
@@ -451,7 +453,7 @@ impl Cpu {
 
         Pass
     }
-    fn SUB(&mut self, Args2(a,b): Args2) -> Status {
+    unsafe fn SUB(&mut self, Args2(a,b): Args2) -> Status {
         let (a, signed) = match a {
             Value::Reg(index) => (index, false),
             Value::RegI(index) => (index, true),
@@ -461,8 +463,8 @@ impl Cpu {
             let a_val = WordI::from_raw(self.get_reg(a));
             let b = match b {
                 Value::RegI(reg) => WordI::from_raw(self.get_reg(reg)),
-                Value::Addr(adr) => WordI::from_raw(self.ram.get_word(adr.into()).into()),
-                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Addr(adr) => WordI::from_raw(self.ram.get_word_unchecked(adr.into()).into()),
+                Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
                 Value::ImmI(imm) => imm,
                 other => return self.fail(RuntimeError::TypeError(other)),
             };
@@ -482,8 +484,8 @@ impl Cpu {
             let a_val = self.get_reg(a);
             let b = match b {
                 Value::Reg(reg) => self.get_reg(reg),
-                Value::Addr(adr) => self.ram.get_word(adr.into()).into(),
-                Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+                Value::Addr(adr) => self.ram.get_word_unchecked(adr.into()).into(),
+                Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
                 Value::Imm(imm) => imm,
                 other => return self.fail(RuntimeError::TypeError(other)),
             };
@@ -500,7 +502,7 @@ impl Cpu {
 
         Pass
     }
-    fn NEG(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn NEG(&mut self, Args1(a): Args1) -> Status {
         match a {
             Value::RegI(index) =>    {
                 self.set_reg(index, (-WordI::from(self.get_reg_signed(index))).raw().into());
@@ -510,27 +512,27 @@ impl Cpu {
 
         Pass
     }
-    fn CALL(&mut self, Args1(a): Args1) -> Status {
+    unsafe fn CALL(&mut self, Args1(a): Args1) -> Status {
         let called_from = self.get_reg(IP);
         let ip = match a {
             Value::Reg(reg) => self.get_reg(reg),
             Value::Imm(imm) => imm,
-            Value::Addr(addr) => self.ram.get_word(addr.into()).into(),
-            Value::RegAddr(reg) => self.ram.get_word(self.get_reg(reg).into()).into(),
+            Value::Addr(addr) => self.ram.get_word_unchecked(addr.into()).into(),
+            Value::RegAddr(reg) => self.ram.get_word_unchecked(self.get_reg(reg).into()).into(),
             other => return self.fail(RuntimeError::TypeError(other)),
         };
         self.set_reg(IP, ip);
 
-        let sp = self.ram.get_word(0xCFFE);
-        self.ram.store_word(0xCFFE, (sp+2).into()); // Increment stack pointer
-        self.ram.store_word(0xC000+sp, called_from);
+        let sp = self.ram.get_word_unchecked(0xCFFE);
+        unsafe { self.ram.store_word_unchecked(0xCFFE, (sp+2).into()); } // Increment stack pointer
+        unsafe { self.ram.store_word_unchecked(0xC000+sp, called_from); }
 
         Pass
     }
-    fn RET(&mut self, _: Args0) -> Status {
-        let sp = self.ram.get_word(0xCFFE);
-        let return_to = self.ram.get_word(0xC000+sp-2);
-        self.ram.store_word(0xCFFE, (sp-2).into()); // Decrement stack pointer
+    unsafe fn RET(&mut self, _: Args0) -> Status {
+        let sp = self.ram.get_word_unchecked(0xCFFE);
+        let return_to = self.ram.get_word_unchecked(0xC000+sp-2);
+        unsafe { self.ram.store_word_unchecked(0xCFFE, (sp-2).into()); } // Decrement stack pointer
 
         self.set_reg(IP, return_to.into());
 
@@ -541,7 +543,7 @@ impl Cpu {
     fn read_program_rom(&mut self) -> Result<u8, RuntimeError> {
         if self.ip.get() >= 0x4000 { Err(RuntimeError::InstructionOverflow)? }
         let addr = (self.ip + 0xD000).into();
-        let out = self.ram.get(addr);
+        let out = self.ram.get(addr)?;
         self.ip += 1;
         Ok(out)
     }
@@ -576,13 +578,12 @@ impl Cpu {
             args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
 
-        {
-
+        unsafe {
             let arg1 = match operand1 {
                 Arg::Reg(index) => Some(&self.get_reg(index).to_string()),
                 Arg::RegI(index) => Some(&self.get_reg_signed(index).to_string()),
-                Arg::Addr(word) => Some(&self.ram.get_word(word.into()).to_string()),
-                Arg::RegAddr(index) => Some(&self.ram.get_word(self.get_reg(index).into()).to_string()),
+                Arg::Addr(word) => Some(&self.ram.get_word_unchecked(word.into()).to_string()),
+                Arg::RegAddr(index) => Some(&self.ram.get_word_unchecked(self.get_reg(index).into()).to_string()),
                 _ => None,
             };
             let arg1 = if arg1.is_some() { format!("{operand1}={}, ", arg1.unwrap()) } else { String::new() };
@@ -590,8 +591,8 @@ impl Cpu {
             let arg2 = match operand2 {
                 Arg::Reg(index) => Some(&self.get_reg(index).to_string()),
                 Arg::RegI(index) => Some(&self.get_reg_signed(index).to_string()),
-                Arg::Addr(word) => Some(&self.ram.get_word(word.into()).to_string()),
-                Arg::RegAddr(index) => Some(&self.ram.get_word(self.get_reg(index).into()).to_string()),
+                Arg::Addr(word) => Some(&self.ram.get_word_unchecked(word.into()).to_string()),
+                Arg::RegAddr(index) => Some(&self.ram.get_word_unchecked(self.get_reg(index).into()).to_string()),
                 _ => None,
             };
             let arg2 = if arg2.is_some() { format!("{operand2}={}, ", arg2.unwrap()) } else { String::new() };
@@ -608,32 +609,34 @@ impl Cpu {
     }
 
     pub fn run_call(&mut self, call: InstructionCall) -> Status {
-        match call.instruction {
-            IS::CMP =>  self.CMP(call.args.try_into().unwrap()),
-            IS::ADD =>  self.ADD(call.args.try_into().unwrap()),
-            IS::DEC =>  self.DEC(call.args.try_into().unwrap()),
-            // IS::DIV =>  self.DIV(call.args.try_into().unwrap()),
-            IS::HLT =>  self.HLT(call.args.try_into().unwrap()),
-            IS::INC =>  self.INC(call.args.try_into().unwrap()),
-            // IS::INT =>  self.INT(call.args.try_into().unwrap()),
-            IS::JMP =>  self.JMP(call.args.try_into().unwrap()),
-            IS::JE =>   self.JE(call.args.try_into().unwrap()),
-            IS::JNE =>   self.JNE(call.args.try_into().unwrap()),
-            IS::JL =>   self.JL(call.args.try_into().unwrap()),
-            IS::JG =>   self.JG(call.args.try_into().unwrap()),
-            IS::JO =>   self.JO(call.args.try_into().unwrap()),
-            IS::JZ =>   self.JZ(call.args.try_into().unwrap()),
-            IS::MOV =>  self.MOV(call.args.try_into().unwrap()),
-            // IS::MUL =>  self.MUL(call.args.try_into().unwrap()),
-            IS::NOP =>  self.NOP(call.args.try_into().unwrap()),
-            IS::POP =>  self.POP(call.args.try_into().unwrap()),
-            IS::PUSH => self.PUSH(call.args.try_into().unwrap()),
-            IS::REM =>  self.REM(call.args.try_into().unwrap()),
-            IS::SUB =>  self.SUB(call.args.try_into().unwrap()),
-            IS::NEG =>  self.NEG(call.args.try_into().unwrap()),
-            IS::CALL => self.CALL(call.args.try_into().unwrap()),
-            IS::RET =>  self.RET(call.args.try_into().unwrap()),
-            IS::INT =>  self.INT(call.args.try_into().unwrap()),
+        unsafe {
+            match call.instruction {
+                IS::CMP =>  self.CMP(call.args.try_into().unwrap()),
+                IS::ADD =>  self.ADD(call.args.try_into().unwrap()),
+                IS::DEC =>  self.DEC(call.args.try_into().unwrap()),
+                // IS::DIV =>  self.DIV(call.args.try_into().unwrap()),
+                IS::HLT =>  self.HLT(call.args.try_into().unwrap()),
+                IS::INC =>  self.INC(call.args.try_into().unwrap()),
+                // IS::INT =>  self.INT(call.args.try_into().unwrap()),
+                IS::JMP =>  self.JMP(call.args.try_into().unwrap()),
+                IS::JE =>   self.JE(call.args.try_into().unwrap()),
+                IS::JNE =>  self.JNE(call.args.try_into().unwrap()),
+                IS::JL =>   self.JL(call.args.try_into().unwrap()),
+                IS::JG =>   self.JG(call.args.try_into().unwrap()),
+                IS::JO =>   self.JO(call.args.try_into().unwrap()),
+                IS::JZ =>   self.JZ(call.args.try_into().unwrap()),
+                IS::MOV =>  self.MOV(call.args.try_into().unwrap()),
+                // IS::MUL =>  self.MUL(call.args.try_into().unwrap()),
+                IS::NOP =>  self.NOP(call.args.try_into().unwrap()),
+                IS::POP =>  self.POP(call.args.try_into().unwrap()),
+                IS::PUSH => self.PUSH(call.args.try_into().unwrap()),
+                IS::REM =>  self.REM(call.args.try_into().unwrap()),
+                IS::SUB =>  self.SUB(call.args.try_into().unwrap()),
+                IS::NEG =>  self.NEG(call.args.try_into().unwrap()),
+                IS::CALL => self.CALL(call.args.try_into().unwrap()),
+                IS::RET =>  self.RET(call.args.try_into().unwrap()),
+                IS::INT =>  self.INT(call.args.try_into().unwrap()),
+            }
         }
     }
 

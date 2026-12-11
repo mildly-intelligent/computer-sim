@@ -254,7 +254,7 @@ pub(super) fn tokenize_pass1(asm: String) -> Result<Vec<Token>, AssemblerError> 
     let mut tokens = Vec::new();
 
     for line in lines {
-        let line = line.split(';').collect::<Vec<_>>();
+        let line = line.trim().split(';').collect::<Vec<_>>();
         let has_comment = line.len() > 1;
         let full_comment = line[0].is_empty();
 

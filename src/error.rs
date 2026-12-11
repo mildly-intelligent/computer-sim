@@ -57,6 +57,8 @@ pub enum RuntimeError {
     InstructionOverflow,
     TypeError(Value),
     PopEmptyStack,
+    ForbiddenMemoryWrite(u16),
+    ForbiddenMemoryRead(u16),
     Halt,
 }
 impl std::fmt::Display for RuntimeError {
@@ -70,6 +72,8 @@ impl std::fmt::Display for RuntimeError {
             Self::InstructionOverflow => write!(f, "Instruction pointer Overflow"),
             Self::TypeError(arg) => write!(f, "Argument type `{arg}` is not acceptable for this instruction"),
             Self::PopEmptyStack => write!(f, "Attempted to pop on an empty stack"),
+            Self::ForbiddenMemoryWrite(addr) => write!(f, "Attempted to write to read-only memory at '$0x{addr:04X}'"),
+            Self::ForbiddenMemoryRead(addr) => write!(f, "Attempted to read write-only memory at '$0x{addr:04X}'"),
             Self::Halt => write!(f, "Program halted"),
         }
     }
