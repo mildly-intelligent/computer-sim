@@ -1,3 +1,4 @@
 /target
 /release
 /release_v*.zip
+/Cargo.lock
