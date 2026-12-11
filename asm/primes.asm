@@ -23,14 +23,23 @@ _start:
     _loop1:
         CALL _is_prime
         CMP %dx 1
-        JE _push
+        JE _if
+        JMP _fi
+        _if:
+            CALL _push
+            JMP _fi
+        _fi:
 
         INC %ax
-        CMP %ax 10
+        CMP %ax 1000
         JL _loop1
-    HLT
+    JMP _end
+
     _push:
-        INT 0x10
         PUSH %ax
-        INC %ax
-        JMP _loop1
+        RET
+
+_end:
+    MOV $0x6000 1
+    INT 0x32
+    HLT

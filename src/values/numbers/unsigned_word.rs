@@ -150,3 +150,8 @@ impl super::WordTrait for Word {
     fn low(self) -> u8 { self.0 }
     fn high(self) -> u8 { self.1 }
 }
+
+impl super::WordTrait for u8 {
+    fn low(self) -> u8 { self }
+    fn high(self) -> u8 { panic!("Byte has no high byte") }
+}

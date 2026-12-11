@@ -48,6 +48,7 @@ pub enum Interrupt {
 
     Print = 0b110000,
     PrintReg = 0b110001,
+    PrintStack = 0b110010,
 }
 
 impl Interrupt {
@@ -89,6 +90,7 @@ impl Interrupt {
 
             Self::Print=> functions::print(cpu),
             Self::PrintReg => functions::print_reg(cpu),
+            Self::PrintStack => functions::print_stack(cpu),
         }
     }
 }
@@ -133,6 +135,8 @@ impl TryFrom<u8> for Interrupt {
 
             0b110000 => Self::Print,
             0b110001 => Self::PrintReg,
+            0b110010 => Self::PrintStack,
+
             _ => Err(RuntimeError::UnknownInterrupt(value))?,
         })
     }

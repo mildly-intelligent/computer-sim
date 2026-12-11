@@ -27,3 +27,18 @@ pub fn print_reg(cpu: &mut Cpu) -> Status {
 
     Pass
 }
+
+pub fn print_stack(cpu: &mut Cpu) -> Status {
+    let map = match cpu.ram.get(0x6000) {
+        2 => |b: WordU| format!("{b:#b}"),
+        1 => |b: WordU| format!("{b:#X}"),
+        0 |
+        _ => |b: WordU| format!("{b}"),
+    };
+
+    for addr in (0x8000..cpu.get_reg(SP).into()).step_by(2) {
+        print!("{}, ", map(cpu.ram.get_word(addr).into()))
+    }
+
+    Pass
+}

@@ -115,12 +115,6 @@ impl Ram {
             data: self.0[0x8000..0xC000].try_into().unwrap(),
         }
     }
-    fn get_call_stack_mem(&self) -> Chunk<0x0FFE> {
-        Chunk {
-            name: String::from("call stack"),
-            data: self.0[0xC000..0xCFFE].try_into().unwrap(),
-        }
-    }
     fn get_program_mem(&self) -> Chunk<0x3000> {
         Chunk {
             name: String::from("program"),
@@ -139,12 +133,9 @@ impl Display for Ram {
         let pad_main = if main.is_empty() { "" } else { "\n\n" };
         let stack = self.get_stack_mem();
         let pad_stack = if stack.is_empty() { "" } else { "\n\n" };
-        let call_stack = self.get_call_stack_mem();
-        let pad_call_stack = if call_stack.is_empty() { "" } else { "\n\n" };
-        let call_stack_ptr = if call_stack.is_empty() { String::new() } else { format!("=CALL STACK PTR: {}=", self.get_word(0xCFFE)) };
         let prog = self.get_program_mem();
 
-        writeln!(f, "{main}{pad_main}{stack:04X}{pad_stack}{call_stack:04X}\n{call_stack_ptr}{pad_call_stack}{prog:#02X}")
+        writeln!(f, "{main}{pad_main}{stack:04X}{pad_stack}{prog:#02X}")
     }
 }
 impl UpperHex for Ram {
@@ -160,8 +151,6 @@ impl UpperHex for Ram {
         let call_stack_mem = self.get_call_stack_mem();
         fmt::UpperHex::fmt(&call_stack_mem, f)?;
         if !call_stack_mem.is_empty() { write!(f, "\n\n")? }
-        
-        // TODO: write call stack ptr
         
         fmt::UpperHex::fmt(&self.get_program_mem(), f)?;
 
