@@ -41,7 +41,7 @@ pub enum Token {
     Label(u64),
     /// Unprocessed word in the asm
     Word(String),
-    /// See [UnqualifiedToken]
+    /// Token who's type is known but qualified value is not (e.g. `%ax` vs `0`)
     #[allow(private_interfaces)]
     Unqualified(UnqualifiedToken),
 }

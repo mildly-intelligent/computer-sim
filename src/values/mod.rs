@@ -3,13 +3,21 @@ use std::fmt::Display;
 mod numbers;
 pub use numbers::*;
 
+/// Enumeration of allowable values
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum Value {
+    /// Register
     Reg(u8),
+    /// Signed register
     RegI(u8),
+    /// Memory address
     Addr(WordU),
+    /// Value of register is used as a memory address
     RegAddr(u8),
+    /// Immediate unsigned value
     Imm(WordU),
+    /// Immediate signed value
     ImmI(WordI),
 }
 impl Value {
@@ -100,15 +108,25 @@ impl TryFrom<Arg> for Value {
     }
 }
 
+/// Enumeration of types that can be used in an instruction operand
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum Arg {
+    /// Empty argument
     None,
+    /// Register
     Reg(u8),
+    /// Signed register
     RegI(u8),
+    /// Memory address
     Addr(WordU),
+    /// Value of register is used as a memory address
     RegAddr(u8),
+    /// Immediate unsigned value
     Imm(WordU),
+    /// Immediate signed value
     ImmI(WordI),
+    /// Label
     Lbl(u64),
 }
 impl Arg {
@@ -174,24 +192,26 @@ impl Display for Arg {
     }
 }
 
-pub trait ArgGroup {}
-
+/// Arguments for a zero argument instruction
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Args0;
-impl ArgGroup for Args0 {}
 
+/// Arguments for a one argument instruction
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Args1(pub Value);
-impl ArgGroup for Args1 {}
 
+/// Arguments for a two argument instruction
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Args2(pub Value, pub Value);
-impl ArgGroup for Args2 {}
 
+/// Enumeration of argument sets
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Args {
+    /// See [Args0]
     Args0(Args0),
+    /// See [Args1]
     Args1(Args1),
+    /// See [Args2]
     Args2(Args2),
 }
 impl Args {

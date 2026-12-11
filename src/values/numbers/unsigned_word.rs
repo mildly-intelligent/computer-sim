@@ -2,7 +2,7 @@ use std::fmt::{Binary, Display, UpperHex};
 
 use crate::values::WordTrait;
 
-/// 16-bit Value
+/// 16-bit unsigned value
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord)]
 pub struct Word(u8, u8);
 impl Word {

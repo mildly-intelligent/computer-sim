@@ -4,7 +4,7 @@ use std::fmt::{self, Display, UpperHex};
 
 /// Number of bytes in ram.
 /// Large enough to be accessed with a 16-bit address
-pub const SIZE: usize = 2usize.pow(16);
+pub const SIZE: usize = 0x10000;
 
 type MemResult<T> = std::result::Result<T, RuntimeError>;
 
@@ -303,18 +303,19 @@ impl<const N: usize> UpperHex for Chunk<N> {
     }
 }
 
-/// A two-byte value
+/// A form of short term memory. Similar to a variable.
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub struct Register {
     /// Index of the register in the CPU.
     /// Example: `%ax` = `0`
     pub index: u8,
-    /// High byte in the register
+    /// High byte of the register
     pub high: u8,
-    /// Low byte in the register
+    /// Low byte of the register
     pub low: u8,
 }
 impl Register {
+    /// Creates a new register with a specified index and a value of 0
     pub fn new(index: u8) -> Self {
         Self { index, ..Default::default() }
     }
@@ -330,11 +331,11 @@ impl Register {
         ((self.low as u16) << 8) + self.high as u16
     }
 
-    /// Sets the register to a [Word]
+    /// Sets the register to an unsigned [WordU]
     /// ## Example
     /// ```
     /// use computer::prelude::*;
-    /// let mut ax = Register { index: 0, high: 0x42, low: 0x37 };
+    /// let mut ax = Register::default();
     /// ax.set(0x1234.into());
     /// assert_eq!(ax.get(), 0x1234);
     /// ```
@@ -343,8 +344,21 @@ impl Register {
         self.low = word.low();
     }
 
+    /// Sets the register to a signed [WordI]
+    /// ## Example
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut ax = Register::default();
+    /// ax.set_signed((-54i16).into());
+    /// assert_eq!(ax.get_signed(), -54);
+    /// ```
+    pub fn set_signed(&mut self, word: WordI) {
+        self.high = word.high();
+        self.low = word.low();
+    }
 
-    /// Gets the register's value as a [Word]
+
+    /// Gets the register's value as an unsigned [WordU]
     /// ## Example
     /// ```
     /// use computer::prelude::*;
@@ -355,6 +369,7 @@ impl Register {
         WordU::new(self.low, self.high)
     }
 
+    /// Gets the register's value as a signed [WordI]
     pub fn get_signed(self) -> WordI {
         WordI::new(self.low, self.high)
     }
@@ -428,24 +443,24 @@ impl core::ops::AddAssign<u16> for Register {
 #[derive(Debug, PartialEq)]
 pub enum Flags {
     // --byte 1-- //
-    /// Set when CMP has a == b
+    /// Set when `CMP` has a == b
     EQ,
-    /// Set when CMP has a > b
+    /// Set when `CMP` has a > b
     GT,
-    /// Set when CMP has a < b
+    /// Set when `CMP` has a < b
     LT,
     /// Set when arithmetic results in an overflow
     OF,
     /// Set when arithmetic results in a zero
     ZF,
     // --byte 2-- //
-    /// Set when %ax is signed
+    /// Set when `%ax` is signed
     AS,
-    /// Set when %bx is signed
+    /// Set when `%bx` is signed
     BS,
-    /// Set when %cx is signed
+    /// Set when `%cx` is signed
     CS,
-    /// Set when %dx [crate::cpu::Cpu.ax] is signed
+    /// Set when `%dx` is signed
     DS,
 }
 impl Flags {

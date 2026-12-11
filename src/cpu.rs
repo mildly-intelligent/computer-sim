@@ -7,12 +7,19 @@ use crate::internal_prelude::*;
 // use crate::{memory::{Ram, Register}, proc::{IS, InstructionCall}};
 
 pub(crate) mod registers {
+    /// Index of the `%ax` register
     pub const AX: u8 = 0;
+    /// Index of the `%bx` register
     pub const BX: u8 = 1;
+    /// Index of the `%cx` register
     pub const CX: u8 = 2;
+    /// Index of the `%dx` register
     pub const DX: u8 = 3;
+    /// Index of the `%sp` register
     pub const SP: u8 = 4;
+    /// Index of the `%ip` register
     pub const IP: u8 = 5;
+    /// Index of the `%flags` register
     pub const FLAGS: u8 = 6;
 }
 use registers::*;
@@ -63,22 +70,24 @@ impl Cpu {
         }
     }
 
+    /// Gets the CPU's nth register as a signed value
+    /// ## Example
+    /// ```
+    /// use computer::prelude::*;
+    /// let mut cpu = Cpu::default();
+    /// cpu.set_reg_signed(CX, (-53i16).into());
+    /// assert_eq!(cpu.get_reg_signed(CX), -53);
+    /// ```
     pub fn get_reg_signed(&self, index: u8) -> WordI {
         WordI::from_raw(self.get_reg(index))
     }
 
+    /// Clears all flags set by the CPU
     pub fn clear_flags(&mut self) {
         self.set_reg(FLAGS, 0.into());
     }
 
     /// Sets the CPU's nth register to some `value`
-    /// ## Example
-    /// ```
-    /// use computer::prelude::*;
-    /// let mut cpu = Cpu::default();
-    /// cpu.set_reg(CX, 453.into());
-    /// assert_eq!(cpu.get_reg(CX), 453);
-    /// ```
     pub fn set_reg(&mut self, index: u8, word: WordU) {
         match index {
             AX => self.ax.set(word),
@@ -90,6 +99,19 @@ impl Cpu {
             FLAGS => self.flags.set(word),
             _ => panic!(),
         }
+        if (AX..=DX).contains(&index) { self.unset_flag(Flags::RS << index.into()); }
+    }
+
+    /// Sets the CPU's nth register to some signed value
+    pub fn set_reg_signed(&mut self, index: u8, word: WordI) {
+        match index {
+            AX => self.ax.set_signed(word),
+            BX => self.bx.set_signed(word),
+            CX => self.cx.set_signed(word),
+            DX => self.dx.set_signed(word),
+            _ => panic!(),
+        }
+        if (AX..=DX).contains(&index) { self.set_flag(Flags::RS << index.into()); }
     }
 
     /// Gets the value of a given flag. See [Flags] for a list of flags
@@ -608,7 +630,7 @@ impl Cpu {
         Ok(call)
     }
 
-    pub fn run_call(&mut self, call: InstructionCall) -> Status {
+    fn run_call(&mut self, call: InstructionCall) -> Status {
         unsafe {
             match call.instruction {
                 IS::CMP =>  self.CMP(call.args.try_into().unwrap()),
@@ -640,6 +662,7 @@ impl Cpu {
         }
     }
 
+    /// Executes the CPU!
     pub fn run(&mut self) -> Result<(), Error> {
         // for _ in 0..500 {
         loop {

@@ -10,7 +10,6 @@ mod functions;
 /// - `01` - Warnings
 /// - `10` - !!unused!!
 /// - `11` - Functions acting on the `output` chunk in memory
-#[non_exhaustive]
 pub enum Interrupt {
     Err0 =  0b000000,
     Err1 =  0b000001,
@@ -46,8 +45,11 @@ pub enum Interrupt {
     WrnE =  0b011110,
     WrnF =  0b011111,
 
+    /// Prints the contents of the output buffer
     Print = 0b110000,
+    /// Prints the value of a register. Defaults to printing `%ax` or the index at `$0x6000`
     PrintReg = 0b110001,
+    /// Prints the stack as a list of numbers. Defaults to decimal. If `$0x6000` is 1, use hex, if 2, use binary.
     PrintStack = 0b110010,
 }
 

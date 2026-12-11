@@ -19,7 +19,7 @@ fn twos_comp(v: u16) -> u16 {
     (!v).wrapping_add(1)
 }
 
-/// 16-bit Value
+/// 16-bit signed value
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord)]
 pub struct Word(u8, u8);
 impl Word {
@@ -29,6 +29,7 @@ impl Word {
         Self (low, high)
     }
 
+    /// Creates a new [Word] from a raw [super::WordU]
     pub fn from_raw(word: super::unsigned_word::Word) -> Self {
         Self::new(word.low(), word.high())
     }

@@ -1,22 +1,29 @@
-pub mod signed_word;
-pub mod unsigned_word;
+mod signed_word;
+pub use signed_word::Word as WordI;
 
+mod unsigned_word;
+pub use unsigned_word::Word as WordU;
+
+/// Trait for 16-bit values
 pub trait WordTrait
   : Sized
   + std::fmt::Debug
   + Clone + Copy
 {
+    /// Gets the high byte
     fn low(self) -> u8;
+    /// Gets the low byte
     fn high(self) -> u8;
 }
 
-pub use unsigned_word::Word as WordU;
-pub use signed_word::Word as WordI;
-
+/// Enumeration of numeric value types
 #[derive(Debug, Clone, Copy)]
 pub enum Word {
+    /// 1-byte value
     Byte(u8),
+    /// See [WordU]
     WordU(WordU),
+    /// See [WordI]
     WordI(WordI),
 }
 impl WordTrait for Word {
