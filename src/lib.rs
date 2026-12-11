@@ -12,6 +12,8 @@ pub mod error;
 mod internal_prelude {
     pub use crate::prelude::*;
     pub use crate::error::{*, Status::*};
+    #[allow(unused_imports)]
+    pub use log::{error, warn, info, debug, trace};
 }
 
 pub mod prelude {

@@ -6,11 +6,16 @@ fn main() {
     let path = &env::args().collect::<Vec<_>>()[1];
     let asm = fs::read_to_string(path).expect("couldn't read file");
 
+    env_logger::Builder::new()
+        .write_style(env_logger::WriteStyle::Always)
+        .format_timestamp(None)
+        .format_target(false)
+        .filter_level(log::LevelFilter::Trace)
+        .init();
+
     let mut cpu = Cpu::default();
-    if let Err(e) = cpu.store_program(asm) { panic!("{e}") }
+    if let Err(e) = cpu.store_program(asm) { log::error!("{e}") }
 
     let err = cpu.run().err();
-    if let Some(e) = err { panic!("{e}"); }
-
-    println!("{cpu}");
+    if let Some(e) = err { log::error!("{e}"); }
 }

@@ -127,17 +127,19 @@ fn assemble_pass3((labels, lines): (HashMap<u64, u16>, Vec<Line>)) -> Result<Vec
 
 /// Assembles an assembly string into bytes
 pub fn assemble(asm: &String) -> Result<Vec<u8>, AssemblerError> {
+    debug!("Assembling:\n{asm}");
     let tokens = tokenize::tokenize(asm.clone())?;
+    trace!("Token tree:\n{tokens:#?}");
     let pass1 = assemble_pass1(tokens)?;
     let pass2 = assemble_pass2(pass1)?;
     let pass3 = assemble_pass3(pass2)?;
+    debug!("Bytes:\n{}", pass3.iter().map(|a| format!("0x{a:02X} ")).collect::<Vec<_>>().join(" "));
 
     Ok(pass3)
 }
 pub fn assemble_lines(asm: &String) -> Result<Vec<usize>, AssemblerError> {
     let tokens = tokenize::tokenize(asm.clone())?;
     let pass1 = assemble_pass1(tokens)?;
-    pass1.iter().for_each(|a| if matches!(a, Line::Call(_)) {println!("CALL")} else {println!("{a:#?}")});
     let line_lengths = pass1.iter()
         .map(|a| match a {
             Line::Call(ic) => ic.get_size(),

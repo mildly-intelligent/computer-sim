@@ -522,7 +522,6 @@ impl Cpu {
         self.set_reg(IP, ip);
 
         let sp = self.ram.get_word(0xCFFE);
-        dbg!(sp);
         self.ram.store_word(0xCFFE, (sp+2).into()); // Increment stack pointer
         self.ram.store_word(0xC000+sp, called_from);
 
@@ -530,9 +529,7 @@ impl Cpu {
     }
     fn RET(&mut self, _: Args0) -> Status {
         let sp = self.ram.get_word(0xCFFE);
-        dbg!(sp);
         let return_to = self.ram.get_word(0xC000+sp-2);
-        dbg!(self.ram.get_word(0xC000+sp-2));
         self.ram.store_word(0xCFFE, (sp-2).into()); // Decrement stack pointer
 
         self.set_reg(IP, return_to.into());
@@ -579,16 +576,14 @@ impl Cpu {
             args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
 
-        #[cfg(debug_assertions)] {
+        {
+
             let arg1 = match operand1 {
                 Arg::Reg(index) => Some(&self.get_reg(index).to_string()),
                 Arg::RegI(index) => Some(&self.get_reg_signed(index).to_string()),
                 Arg::Addr(word) => Some(&self.ram.get_word(word.into()).to_string()),
                 Arg::RegAddr(index) => Some(&self.ram.get_word(self.get_reg(index).into()).to_string()),
-                Arg::Imm(_) |
-                Arg::ImmI(_) |
-                Arg::Lbl(_) |
-                Arg::None => None,
+                _ => None,
             };
             let arg1 = if arg1.is_some() { format!("{operand1}={}, ", arg1.unwrap()) } else { String::new() };
             
@@ -597,14 +592,16 @@ impl Cpu {
                 Arg::RegI(index) => Some(&self.get_reg_signed(index).to_string()),
                 Arg::Addr(word) => Some(&self.ram.get_word(word.into()).to_string()),
                 Arg::RegAddr(index) => Some(&self.ram.get_word(self.get_reg(index).into()).to_string()),
-                Arg::Imm(_) |
-                Arg::ImmI(_) |
-                Arg::Lbl(_) |
-                Arg::None => None,
+                _ => None,
             };
             let arg2 = if arg2.is_some() { format!("{operand2}={}, ", arg2.unwrap()) } else { String::new() };
             
-            println!("0x{:02X}: {call}{arg1}{arg2}", u16::from(self.ip)+0xD000);
+            if log::max_level() >= log::Level::Debug {
+                debug!("0x{:02X}: {call}{arg1}{arg2}", u16::from(self.ip)+0xD000);
+            } else {
+                let msg = info!("{call}");
+                msg
+            }
         }
 
         Ok(call)
@@ -643,7 +640,6 @@ impl Cpu {
     pub fn run(&mut self) -> Result<(), Error> {
         // for _ in 0..500 {
         loop {
-            // #[cfg(debug_assertions)] println!("{self}");
             let call = self.read_instruction()?;
             let status = self.run_call(call);
 
@@ -660,6 +656,7 @@ impl Cpu {
 }
 impl Default for Cpu {
     fn default() -> Self {
+        trace!("Initializing CPU");
         Self {
             ram: Default::default(),
             ax: Register::new(0),
