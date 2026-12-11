@@ -10,12 +10,14 @@ fn main() {
         .write_style(env_logger::WriteStyle::Always)
         .format_timestamp(None)
         .format_target(false)
-        .filter_level(log::LevelFilter::Trace)
+        .filter_level(log::LevelFilter::Debug)
         .init();
 
     let mut cpu = Cpu::default();
     if let Err(e) = cpu.store_program(asm) { log::error!("{e}") }
 
     let err = cpu.run().err();
-    if let Some(e) = err { log::error!("{e}"); }
+    if let Some(e) = err { e.log() }
+
+    log::info!("Final CPU state:\n{cpu}");
 }

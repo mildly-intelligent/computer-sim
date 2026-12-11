@@ -1,3 +1,4 @@
+use crate::internal_prelude::*;
 use crate::values::Value;
 
 #[allow(private_bounds)]
@@ -65,7 +66,7 @@ impl std::fmt::Display for RuntimeError {
             Self::UnknownInterrupt(code) => write!(f, "The interrupt '0b{code:05b}' does not exist"),
             Self::MalformedTypeByte(types) => write!(f, "The type byte '0b{types:04b}' is malformed"),
             Self::WrongNumberArgs { expect, got } => write!(f, "Expected '{expect}' args, got '{got}'"),
-            Self::StackOverflow =>  write!(f, "Stack Overflow"),
+            Self::StackOverflow => write!(f, "Stack Overflow"),
             Self::InstructionOverflow => write!(f, "Instruction pointer Overflow"),
             Self::TypeError(arg) => write!(f, "Argument type `{arg}` is not acceptable for this instruction"),
             Self::PopEmptyStack => write!(f, "Attempted to pop on an empty stack"),
@@ -80,23 +81,31 @@ impl std::error::Error for RuntimeError {}
 impl ErrorTrait for RuntimeError {}
 
 #[derive(Debug)]
-pub struct InterruptError(pub u8);
-impl std::fmt::Display for InterruptError {
+pub enum ExitCode {
+    Error(u8),
+    Warning(u8),
+    // Info(u8),
+}
+impl std::fmt::Display for ExitCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Program exited with code '{:X}'", self.0)
+        match self {
+            Self::Error(code) => write!(f, "Program exited with error code 'Err{code:X}'"),
+            Self::Warning(code) => write!(f, "Program exited with warning code 'Wrn{code:X}'"),
+            // Self::Info(code) => write!(f, "Program exited with code '{code:X}'"),
+        }
     }
 }
-impl Into<ErrorType> for InterruptError {
+impl Into<ErrorType> for ExitCode {
     fn into(self) -> ErrorType { ErrorType::Interrupt(self) }
 }
-impl std::error::Error for InterruptError {}
-impl ErrorTrait for InterruptError {}
+impl std::error::Error for ExitCode {}
+impl ErrorTrait for ExitCode {}
 
 #[derive(Debug)]
 enum ErrorType {
     Assembler(AssemblerError),
     Runtime(RuntimeError),
-    Interrupt(InterruptError),
+    Interrupt(ExitCode),
     Halt
 }
 
@@ -113,6 +122,19 @@ impl Error {
         Self {
             error: e.into(),
             source,
+        }
+    }
+
+    pub fn log(&self) {
+        match &self.error {
+            ErrorType::Assembler(_) => error!("{self}"),
+            ErrorType::Runtime(_) => error!("{self}"),
+            ErrorType::Interrupt(e) => match e {
+                ExitCode::Error(_) => error!("{self}"),
+                ExitCode::Warning(_) => warn!("{self}"),
+                // ExitCode::Info(code) => info!("{self}"),
+            },
+            ErrorType::Halt => todo!(),
         }
     }
 }
@@ -149,7 +171,7 @@ pub enum Status {
     /// Failed
     Fail(u16, RuntimeError),
     /// Result of calling some interrupt function
-    Intr(InterruptError),
+    Intr(ExitCode),
 }
 impl Status {
     pub fn result(self) -> Result<(), Error> {

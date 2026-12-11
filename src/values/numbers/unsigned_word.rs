@@ -1,4 +1,6 @@
-use std::fmt::{Display, UpperHex};
+use std::fmt::{Binary, Display, UpperHex};
+
+use crate::values::WordTrait;
 
 /// 16-bit Value
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord)]
@@ -126,12 +128,21 @@ impl From<Word> for u16 {
 }
 impl Display for Word {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", u16::from(*self))
+        Display::fmt(&u16::from(*self), f)
     }
 }
 impl UpperHex for Word {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:04X}", u16::from(*self))
+        UpperHex::fmt(&u16::from(*self), f)
+    }
+}
+impl Binary for Word {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if f.alternate() {
+            write!(f, "0b{:08b}_{:08b}", self.high(), self.low())
+        } else {
+            Binary::fmt(&u16::from(*self), f)
+        }
     }
 }
 

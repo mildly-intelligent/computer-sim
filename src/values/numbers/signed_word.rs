@@ -155,16 +155,12 @@ impl std::ops::BitAnd<i16> for Word {
 
 impl Display for Word {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let magnitude = i16::from(*self).unsigned_abs();
-        let sign = self.sign();
-        write!(f, "{}{magnitude}", if sign { '-' } else { '+' })
+        Display::fmt(&i16::from(*self), f)
     }
 }
 impl UpperHex for Word {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let magnitude = i16::from(*self).unsigned_abs();
-        let sign = self.sign();
-        write!(f, "{}{magnitude:04X}", if sign { '-' } else { '+' })
+        UpperHex::fmt(&i16::from(*self), f)
     }
 }
 

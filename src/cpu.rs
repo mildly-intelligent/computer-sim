@@ -656,7 +656,6 @@ impl Cpu {
 }
 impl Default for Cpu {
     fn default() -> Self {
-        trace!("Initializing CPU");
         Self {
             ram: Default::default(),
             ax: Register::new(0),

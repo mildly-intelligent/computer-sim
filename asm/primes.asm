@@ -26,9 +26,11 @@ _start:
         JE _push
 
         INC %ax
-        JMP _loop1
+        CMP %ax 10
+        JL _loop1
     HLT
     _push:
+        INT 0x10
         PUSH %ax
         INC %ax
         JMP _loop1
