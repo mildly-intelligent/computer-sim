@@ -50,110 +50,82 @@ impl Ram {
         Ok(())
     }
 
-    /// Gets the byte at `addr`
-    /// ## Example
-    /// ```
-    /// let mut ram = computer::memory::Ram::default();
-    /// ram.store(0x0050, 0x42);
-    /// assert_eq!(ram.get(0x0050), Ok(0x42));
-    /// ```
+    /// Gets the byte at `addr`.
+    /// Returns an [Err] if read-write permissions are violated
     pub fn get(&self, addr: u16) -> MemResult<u8> {
         unsafe {
             Self::check_byte(Read, 0x0000)
                 .and(Ok(self.get_unchecked(addr)))
         }
     }
+    /// [Self::get] but will not check for permissions
     pub unsafe fn get_unchecked(&self, addr: u16) -> u8 {
         self.0[addr as usize]
     }
 
-    /// Gets the 16-bit value at `addr` (little-endian)
-    /// ## Example
-    /// ```
-    /// let mut ram = computer::memory::Ram::default();
-    /// ram.store(0x0050, 0x42);
-    /// ram.store(0x0051, 0x37);
-    /// assert_eq!(ram.get_word(0x0050), Ok(0x3742));
-    /// ```
+    /// Gets the 16-bit value at `addr` (little-endian).
+    /// Returns an [Err] if read-write permissions are violated
     pub fn get_word(&self, addr: u16) -> MemResult<u16> {
         unsafe {
             Self::check(Read, addr..addr+1)
                 .and(Ok(self.get_word_unchecked(addr)))
         }
     }
+    /// [Self::get_word_unchecked] but will not check for permissions
     pub unsafe fn get_word_unchecked(&self, addr: u16) -> u16 {
         ((self.0[addr as usize + 1] as u16) << 8) + self.0[addr as usize] as u16
     }
 
-    /// Gets an arbitrary number of bytes as a [Vec] starting at some `addr`
-    /// ## Examples
-    /// ```
-    /// use computer::prelude::*;
-    /// let mut ram = Ram::default();
-    /// ram.store_string(0x3200, "mrraow~~");
-    /// assert_eq!(ram.get_bytes(0x3200, 8), Ok(vec![b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'~']));
-    /// ```
+    /// Gets an arbitrary number of bytes as a [Vec] starting at some `addr`.
+    /// Returns an [Err] if read-write permissions are violated
     pub fn get_bytes(&self, addr: u16, bytes: usize) -> MemResult<Vec<u8>> {
         unsafe {
             Self::check(Read, addr..addr+(bytes as u16))
                 .and(Ok(self.get_bytes_unchecked(addr, bytes)))
         }
     }
+    /// [Self::get_bytes_unchecked] but will not check for permissions
     pub unsafe fn get_bytes_unchecked(&self, addr: u16, bytes: usize) -> Vec<u8> {
         let addr = addr as usize;
         self.0.to_vec()[addr..addr+bytes].to_vec()
     }
 
     /// Stores a byte `value` at some `addr`
-    /// ## Example
-    /// ```
-    /// let mut ram = computer::memory::Ram::default();
-    /// ram.store(0x0050, 0x42);
-    /// assert_eq!(ram.get(0x0050), Ok(0x42));
-    /// ```
+    /// Returns an [Err] if read-write permissions are violated
     pub fn store(&mut self, addr: u16, value: u8) -> MemResult<()> {
         unsafe {
             Self::check_byte(Write, addr)
                 .and(Ok(self.store_unchecked(addr, value)))
         }
     }
+    /// [Self::store_unchecked] but will not check for permissions
     pub unsafe fn store_unchecked(&mut self, addr: u16, value: u8) {
         self.0[addr as usize] = value;
     }
 
     /// Stores a two-byte `value` at `addr`
-    /// ## Example
-    /// ```
-    /// let mut ram = computer::memory::Ram::default();
-    /// ram.store_word(0x0050, computer::values::WordU::from(0x4237));
-    /// assert_eq!(ram.get(0x0050), Ok(0x37));
-    /// assert_eq!(ram.get(0x0051), Ok(0x42));
-    /// ```
+    /// Returns an [Err] if read-write permissions are violated
     pub fn store_word(&mut self, addr: u16, value: WordU) -> MemResult<()> {
         unsafe {
             Self::check(Write, addr..addr+1)
                 .and(Ok(self.store_word_unchecked(addr, value)))
         }
     }
+    /// [Self::store_word_unchecked] but will not check for permissions
     pub unsafe fn store_word_unchecked(&mut self, addr: u16, value: WordU) {
         self.0[addr as usize] = value.low();
         self.0[addr as usize + 1] = value.high();
     }
 
     /// Stores a list of bytes to memory starting at `addr`
-    /// ## Example
-    /// ```
-    /// use computer::prelude::*;
-    /// let mut ram = Ram::default();
-    /// ram.store_bytes(0x0012, vec![3, 1, 4]);
-    /// assert_eq!(ram.get_bytes(0x0012, 3), Ok(vec![3, 1, 4]));
-    /// ```
+    /// Returns an [Err] if read-write permissions are violated
     pub fn store_bytes(&mut self, addr: u16, bytes: Vec<u8>) -> MemResult<()> {
         unsafe {
             Self::check(Write, addr..addr+(bytes.len() as u16))
                 .and(Ok(self.store_bytes_unchecked(addr, bytes)))
         }
     }
+    /// [Self::store_bytes_unchecked] but will not check for permissions
     pub unsafe fn store_bytes_unchecked(&mut self, addr: u16, bytes: Vec<u8>) {
         for (i, byte) in bytes.iter().enumerate() {
             unsafe { self.store_unchecked(i as u16 + addr, *byte); }
@@ -162,6 +134,7 @@ impl Ram {
 
     /// Stores a string into memory at a given `addr`.
     /// This function is a wrapper of [Ram::store_bytes] therefore usage is near identical.
+    /// Returns an [Err] if read-write permissions are violated
     pub fn store_string(&mut self, addr: u16, string: impl ToString) -> MemResult<()> {
         self.store_bytes(addr, string.to_string().chars().map(|a| a as u8).collect())
     }

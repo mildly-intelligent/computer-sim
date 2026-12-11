@@ -54,6 +54,3 @@ impl std::fmt::UpperHex for Word {
         })
     }
 }
-
-#[cfg(test)]
-mod test;

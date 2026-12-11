@@ -115,15 +115,14 @@ These function similar to `JMP` but will only trigger if some condition is met
 - **`JO`**: Jumps if the `OF` flag is set
 - **`JZ`**: Jumps if the `ZF` flag is set
 
-
 ## Memory
 
 The computer's ram is what stores long-term data. It is split into 4 sections:
-- **`$0x0000` - `$0x5FFF`** - Main memory, can store arbitrary data at an arbitrary position using `MOV`.
-- **`$0x6000` - `$0x7FFF`** - Output, used by [interrupts](#interrupts)
-- **`$0x8000` - `$0xBFFF`** - Stack, see [here](#stack)
-- **`$0xC000` - `$0xCFFE`** - Call stack, see [here](#call-stack)
-- **`$0xD000` - `$0xFFFF`** - Program ROM, stores the assembled machine code
+- **`$0x0000` - `$0x5FFF`**: Main memory, can store arbitrary data at an arbitrary position using `MOV`.
+- **`$0x6000` - `$0x7FFF`**: Output, used by [interrupts](#interrupts)
+- **`$0x8000` - `$0xBFFF`**: Stack, see [here](#stack)
+- **`$0xC000` - `$0xCFFE`**: Call stack, see [here](#call-stack)
+- **`$0xD000` - `$0xFFFF`**: Program ROM, stores the assembled machine code
 
 ### Stack
 
@@ -134,6 +133,26 @@ The address of the end of the stack is stored in the `%sp` register (called the 
 
 The call stack is a type of stack that stores a list of locations where `CALL` is used.
 The call stack pointer is not stored as a register, rather the final two bytes of the call stack (`$0xCFFE`) are used as the stack pointer.
+
+## Interrupts
+
+An interrupt is an action that will do something outside of the CPU, (for instance, printing to the terminal).
+Interrupts are accessed with the `INT` instruction followed by a code.
+Interrupts will operate on data in the output buffer (`$0x6000`-`$0x7FFF`).
+Codes are 6-bit numbers where the first two determine its category, defined as follows:
+- **`0b00____`**: Errors, will halt the program with an error code determined by the last four-bits
+- **`0b01____`**: Warnings, will display a warning code determined by the last four bits in the terminal without halting
+- **`0b10____`**: Unused
+- **`0b11____`**: Actions, perform an [external action](#actions) determined by the last four bits
+
+### Actions
+
+- `0000`: Print contents of the output buffer as ASCII
+- `0001`: Prints the value of a register, defaults to `%ax` but will use the index at `$0x6000` if valid
+- `0010`: Prints the stack, uses `$0x6000` to determine the base to print in (defaults to decimal)
+    - 0: Decimal
+    - 1: Hexadecimal
+    - 2: Binary
 
 ## Idioms
 

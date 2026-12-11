@@ -1,4 +1,4 @@
-use super::*;
+use computer::prelude::*;
 
 #[test]
 fn word_signed_n42() {
