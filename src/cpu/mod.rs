@@ -137,7 +137,7 @@ impl Cpu {
 
 
     fn store_program_raw(&mut self, prog: Vec<u8>) {
-        unsafe { self.ram.store_bytes_unchecked(0xD000, prog); }
+        unsafe { self.ram.store_bytes_unchecked(0xE000, prog); }
     }
     /// Assembles and loads an asm script into the program ROM. See [crate::proc::assembler::assemble]
     pub fn store_program(&mut self, asm: String) -> Result<(), AssemblerError> {
@@ -198,15 +198,15 @@ impl Cpu {
         };
         let call = InstructionCall {
             instruction,
-            args: crate::proc::_Args::try_new(operand1, operand2).or(Err(RuntimeError::MalformedTypeByte(types)))?,
+            args: crate::proc::_Args::try_new(operand1.clone(), operand2.clone()).or(Err(RuntimeError::MalformedTypeByte(types)))?,
         };
 
         unsafe {
-            let arg1 = match operand1 {
-                Arg::Reg(index) => Some(&self.get_reg(index).to_string()),
-                Arg::RegI(index) => Some(&self.get_reg_signed(index).to_string()),
-                Arg::Addr(word) => Some(&self.ram.get_word_unchecked(word.into()).to_string()),
-                Arg::RegAddr(index) => Some(&self.ram.get_word_unchecked(self.get_reg(index).into()).to_string()),
+            let arg1 = match &operand1 {
+                Arg::Reg(index) => Some(&self.get_reg(*index).to_string()),
+                Arg::RegI(index) => Some(&self.get_reg_signed(*index).to_string()),
+                Arg::Addr(word) => Some(&self.ram.get_word_unchecked(word.to_owned().into()).to_string()),
+                Arg::RegAddr(index) => Some(&self.ram.get_word_unchecked(self.get_reg(*index).into()).to_string()),
                 _ => None,
             };
             let arg1 = if arg1.is_some() { format!("{operand1}={}, ", arg1.unwrap()) } else { String::new() };

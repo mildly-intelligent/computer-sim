@@ -60,7 +60,7 @@ pub unsafe fn CMP(cpu: &mut Cpu, Args2(a, b): Args2) -> Status {
         Value::Imm(imm) => (imm, false),
         Value::RegI(index) => (cpu.get_reg(index), true),
         Value::ImmI(imm) => (imm.raw().into(), true),
-        // other => return cpu.fail(RuntimeError::TypeError(other)),
+        other => return cpu.fail(RuntimeError::TypeError(other)),
     };
     let (a, b) = if signed {
         let b = match b {

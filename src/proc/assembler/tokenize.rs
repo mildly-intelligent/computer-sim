@@ -249,6 +249,7 @@ impl TryFrom<String> for UnqualifiedToken {
 /// 
 /// Separates out [comments](Token::Comment) and [blank lines](Token::Blank)
 /// and splits lines into individual [words](Token::Word) (separates by space)
+/// and tokenizes [Token::String]s
 pub(super) fn tokenize_pass1(asm: String) -> Result<Vec<Token>, AssemblerError> {
     let lines = asm.split('\n').collect::<Vec<_>>();
     let mut tokens = Vec::new();

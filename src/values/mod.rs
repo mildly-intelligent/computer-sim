@@ -4,7 +4,7 @@ mod numbers;
 pub use numbers::*;
 
 /// Enumeration of allowable values
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Value {
     /// Register
@@ -19,6 +19,8 @@ pub enum Value {
     Imm(WordU),
     /// Immediate signed value
     ImmI(WordI),
+    /// A string
+    String(String),
 }
 impl Value {
     pub fn get_type(&self) -> u8 {
@@ -29,6 +31,7 @@ impl Value {
             Self::RegAddr(_) => 0b0100,
             Self::ImmI(_)    => 0b0101,
             Self::RegI(_)    => 0b0110,
+            Self::String(_)  => 0b0111,
         }
     }
 
@@ -40,12 +43,13 @@ impl Value {
             Self::Addr(_)    |
             Self::ImmI(_)    |
             Self::Imm(_)    => 2,
+            Self::String(_) => 0,
         }
     }
 }
 impl Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", Into::<Arg>::into(*self))
+        write!(f, "{}", Into::<Arg>::into(self.to_owned()))
     }
 }
 impl Into<WordU> for Value {
@@ -77,6 +81,7 @@ impl Into<Word> for Value {
             Value::Addr(word)   |
             Value::Imm(word)   => Word::WordU(word),
             Value::ImmI(word)  => Word::WordI(word),
+            _ => todo!(),
         }
     }
 }
@@ -89,6 +94,7 @@ impl Into<Arg> for Value {
             Self::RegAddr(val) => Arg::RegAddr(val),
             Self::Imm(word) => Arg::Imm(word),
             Self::ImmI(word) => Arg::ImmI(word),
+            Self::String(string) => Arg::String(string),
         }
     }
 }
@@ -103,13 +109,14 @@ impl TryFrom<Arg> for Value {
             Arg::RegAddr(val) => Value::RegAddr(val),
             Arg::Imm(word) => Value::Imm(word),
             Arg::ImmI(word) => Value::ImmI(word),
+            Arg::String(string) => Value::String(string),
             _ => Err(())?
         })
     }
 }
 
 /// Enumeration of types that can be used in an instruction operand
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum Arg {
     /// Empty argument
@@ -128,6 +135,8 @@ pub enum Arg {
     ImmI(WordI),
     /// Label
     Lbl(u64),
+    /// String
+    String(String),
 }
 impl Arg {
     /// Returns `true` if the arg is [Arg::None].
@@ -142,7 +151,7 @@ impl Arg {
 
     /// Returns the number of bytes
     pub fn get_size(&self) -> usize {
-        Value::try_from(*self).and_then(|a| Ok(a.get_size())).unwrap_or(0)
+        Value::try_from(self.to_owned()).and_then(|a| Ok(a.get_size())).unwrap_or(0)
     }
 
     /// Returns true if the value is signed ([Self::RegI] will be false because it stores an unsigned index)
@@ -164,6 +173,7 @@ impl From<Option<Value>> for Arg {
                 Value::RegAddr(v) => Arg::RegAddr(v),
                 Value::Imm(word) => Arg::Imm(word),
                 Value::ImmI(word) => Arg::ImmI(word),
+                Value::String(string) => Arg::String(string),
             },
         }
     }
@@ -187,25 +197,26 @@ impl Display for Arg {
             Self::Imm(val) => write!(f, "{val}"),
             Self::ImmI(val) => write!(f, "{val}"),
             Self::Lbl(val) => write!(f, "_{val}"),
+            Self::String(val) => write!(f, "{val}"),
             Self::None => write!(f, "NUL"),
         }
     }
 }
 
 /// Arguments for a zero argument instruction
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Args0;
 
 /// Arguments for a one argument instruction
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Args1(pub Value);
 
 /// Arguments for a two argument instruction
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Args2(pub Value, pub Value);
 
 /// Enumeration of argument sets
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Args {
     /// See [Args0]
     Args0(Args0),
@@ -258,14 +269,14 @@ impl Args {
         match self {
             Self::Args0(Args0)               => None,
             Self::Args1(Args1(v))     |
-            Self::Args2(Args2(v, _)) => Some(*v),
+            Self::Args2(Args2(v, _)) => Some(v.to_owned()),
         }
     }
     pub fn second(&self) -> Option<Value> {
         match self {
             Self::Args0(Args0)                |
             Self::Args1(Args1(_))            => None,
-            Self::Args2(Args2(_, v)) => Some(*v),
+            Self::Args2(Args2(_, v)) => Some(v.to_owned()),
         }
     }
 }

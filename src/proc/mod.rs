@@ -13,7 +13,7 @@ use std::fmt::Display;
 
 /// Similar to [Args] however, the key difference is that
 /// this stores all numbers of arguments in one struct as opposed to an enum
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct _Args(pub Arg, pub Arg);
 impl _Args {
     /// Tries to create a new value. Returns [Err] if `arg1` is [Arg::None] but `arg2` isn't.
@@ -62,6 +62,7 @@ impl _Args {
             Arg::RegAddr(_) => 0b0100,
             Arg::RegI(_) => 0b0101,
             Arg::ImmI(_) => 0b0110,
+            Arg::String(_) => 0b0111,
         };
         let b: u8 = match &self.1 {
             Arg::None   => 0b0000,
@@ -72,6 +73,7 @@ impl _Args {
             Arg::RegAddr(_) => 0b0100,
             Arg::RegI(_) => 0b0101,
             Arg::ImmI(_) => 0b0110,
+            Arg::String(_) => 0b0111,
         };
 
         (a << 4) + b
@@ -118,7 +120,7 @@ impl Into<(Option<Word>, Option<Word>)> for _Args {
 impl TryInto<Args0> for _Args {
     type Error = RuntimeError;
     fn try_into(self) -> Result<Args0, Self::Error> {
-        match self.into() {
+        match self.clone().into() {
             Args::Args0(args0) => Ok(args0),
             _ => Err(RuntimeError::WrongNumberArgs { expect: 0, got: self.num() })
         }
@@ -127,7 +129,7 @@ impl TryInto<Args0> for _Args {
 impl TryInto<Args1> for _Args {
     type Error = RuntimeError;
     fn try_into(self) -> Result<Args1, Self::Error> {
-        match self.into() {
+        match self.clone().into() {
             Args::Args1(args1) => Ok(args1),
             _ => Err(RuntimeError::WrongNumberArgs { expect: 1, got: self.num() })
         }
@@ -136,7 +138,7 @@ impl TryInto<Args1> for _Args {
 impl TryInto<Args2> for _Args {
     type Error = RuntimeError;
     fn try_into(self) -> Result<Args2, Self::Error> {
-        match self.into() {
+        match self.clone().into() {
             Args::Args2(args2) => Ok(args2),
             _ => Err(RuntimeError::WrongNumberArgs { expect: 2, got: self.num() }),
         }
@@ -172,7 +174,7 @@ impl InstructionCall {
     /// assert_eq!(call.as_bytes(), vec![0x01, 0b0010_0100, 0x00, 0x50, 0x03]);
     /// ```
     pub fn as_bytes(&self) -> Vec<u8> {
-        let (arg1, arg2) = self.args.into();
+        let (arg1, arg2) = self.args.clone().into();
         let mut bytes = vec![self.instruction.clone().get_opcode(), self.args.get_types()];
         match self.args.num() {
             0 => (),

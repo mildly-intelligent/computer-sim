@@ -145,13 +145,13 @@ impl Ram {
             data: self.0[0x0000..0x6000].try_into().unwrap(),
         }
     }
-    fn get_stack_mem(&self) -> Chunk<0x4000> {
+    fn get_stack_mem(&self) -> Chunk<0x5000> {
         Chunk {
             name: String::from("stack"),
             data: self.0[0x8000..0xD000].try_into().unwrap(),
         }
     }
-    fn get_program_mem(&self) -> Chunk<0x3000> {
+    fn get_program_mem(&self) -> Chunk<0x2000> {
         Chunk {
             name: String::from("program"),
             data: self.0[0xE000..0x10000].try_into().unwrap(),
