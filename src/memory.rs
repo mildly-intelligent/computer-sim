@@ -19,20 +19,20 @@ use MemOp::*;
 /// Memory has three sections:
 /// - $0x0000-$0x5FFF - Main memory
 /// - $0x6000-$0x7FFF - Output
-/// - $0x8000-$0xBFFF - Stack memory
-/// - $0xC000-$0xCFFD - Call Stack
-/// - $0xCFFE-$0xCFFF - Call Stack Pointer
-/// - $0xD000-$0xFFFF - Program memory
+/// - $0x8000-$0xCFFF - Stack memory
+/// - $0xD000-$0xDFFD - Call Stack
+/// - $0xDFFE-$0xDFFF - Call Stack Pointer
+/// - $0xE000-$0xFFFF - Program memory
 pub struct Ram(pub [u8; SIZE]);
 impl Ram {
     fn check_byte(op: MemOp, addr: u16) -> MemResult<()> {
         let (r, w) = match addr {
             0x0000..=0x5FFF => (true,  true ), // RW
             0x6000..=0x7FFF => (false, true ), // -W
-            0x8000..=0xBFFF => (true,  false), // R-
-            0xC000..=0xCFFD => (false, false), // --
-            0xCFFE..=0xCFFF => (false, false), // --
-            0xD000..=0xFFFF => (true,  false), // R-
+            0x8000..=0xCFFF => (true,  false), // R-
+            0xD000..=0xDFFD => (false, false), // --
+            0xDFFE..=0xDFFF => (false, false), // --
+            0xE000..=0xFFFF => (true,  false), // R-
         };
 
         if let Read = op && !r {
@@ -148,13 +148,13 @@ impl Ram {
     fn get_stack_mem(&self) -> Chunk<0x4000> {
         Chunk {
             name: String::from("stack"),
-            data: self.0[0x8000..0xC000].try_into().unwrap(),
+            data: self.0[0x8000..0xD000].try_into().unwrap(),
         }
     }
     fn get_program_mem(&self) -> Chunk<0x3000> {
         Chunk {
             name: String::from("program"),
-            data: self.0[0xD000..0x10000].try_into().unwrap(),
+            data: self.0[0xE000..0x10000].try_into().unwrap(),
         }
     }
 }

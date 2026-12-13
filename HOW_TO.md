@@ -124,9 +124,9 @@ Accessing data via other methods (such as `PUSH`) are not bound to permissions.
 A list of sections (and permissions) can be found here:
 - **`$0x0000` - `$0x5FFF`**: `RW` Main memory, can store arbitrary data at an arbitrary position using `MOV`.
 - **`$0x6000` - `$0x7FFF`**: `-W` Output buffer, used by [interrupts](#interrupts).
-- **`$0x8000` - `$0xBFFF`**: `R-` Stack, see [here](#stack).
-- **`$0xC000` - `$0xCFFE`**: `--` Call stack, see [here](#call-stack).
-- **`$0xD000` - `$0xFFFF`**: `R-` Program ROM, stores the assembled machine code.
+- **`$0x8000` - `$0xCFFF`**: `R-` Stack, see [here](#stack).
+- **`$0xD000` - `$0xDFFF`**: `--` Call stack, see [here](#call-stack). (The final two bytes are used as the stack pointer)
+- **`$0xE000` - `$0xFFFF`**: `R-` Program ROM, stores the assembled machine code.
 
 ### Stack
 

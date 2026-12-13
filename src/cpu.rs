@@ -449,7 +449,7 @@ impl Cpu {
             Value::Imm(value) => value,
             other => return self.fail(RuntimeError::TypeError(other)),
         };
-        if self.sp.get() >= 0xC000 { return self.fail(RuntimeError::StackOverflow) }
+        if self.sp.get() >= 0xD000 { return self.fail(RuntimeError::StackOverflow) }
         unsafe { self.ram.store_word_unchecked((self.get_reg(SP)).into(), a); }
         self.set_reg(SP, self.get_reg(SP)+2);
 
@@ -545,16 +545,16 @@ impl Cpu {
         };
         self.set_reg(IP, ip);
 
-        let sp = self.ram.get_word_unchecked(0xCFFE);
-        unsafe { self.ram.store_word_unchecked(0xCFFE, (sp+2).into()); } // Increment stack pointer
-        unsafe { self.ram.store_word_unchecked(0xC000+sp, called_from); }
+        let sp = self.ram.get_word_unchecked(0xDFFE);
+        unsafe { self.ram.store_word_unchecked(0xDFFE, (sp+2).into()); } // Increment stack pointer
+        unsafe { self.ram.store_word_unchecked(0xD000+sp, called_from); }
 
         Pass
     }
     unsafe fn RET(&mut self, _: Args0) -> Status {
-        let sp = self.ram.get_word_unchecked(0xCFFE);
-        let return_to = self.ram.get_word_unchecked(0xC000+sp-2);
-        unsafe { self.ram.store_word_unchecked(0xCFFE, (sp-2).into()); } // Decrement stack pointer
+        let sp = self.ram.get_word_unchecked(0xDFFE);
+        let return_to = self.ram.get_word_unchecked(0xD000+sp-2);
+        unsafe { self.ram.store_word_unchecked(0xDFFE, (sp-2).into()); } // Decrement stack pointer
 
         self.set_reg(IP, return_to.into());
 
@@ -563,8 +563,8 @@ impl Cpu {
 
     /// Reads a single byte from the program ROM and advances the ip
     fn read_program_rom(&mut self) -> Result<u8, RuntimeError> {
-        if self.ip.get() >= 0x4000 { Err(RuntimeError::InstructionOverflow)? }
-        let addr = (self.ip + 0xD000).into();
+        if self.ip.get() >= 0x1000 { Err(RuntimeError::InstructionOverflow)? }
+        let addr = (self.ip + 0xE000).into();
         let out = self.ram.get(addr)?;
         self.ip += 1;
         Ok(out)
@@ -620,7 +620,7 @@ impl Cpu {
             let arg2 = if arg2.is_some() { format!("{operand2}={}, ", arg2.unwrap()) } else { String::new() };
             
             if log::max_level() >= log::Level::Debug {
-                debug!("0x{:02X}: {call}{arg1}{arg2}", u16::from(self.ip)+0xD000);
+                debug!("0x{:02X}: {call}{arg1}{arg2}", u16::from(self.ip)+0xE000);
             } else {
                 let msg = info!("{call}");
                 msg
