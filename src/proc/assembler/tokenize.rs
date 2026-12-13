@@ -2,6 +2,8 @@ use crate::internal_prelude::*;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+type TokenizeResult = Result<Vec<Token>, AssemblerError>;
+
 /// Easy to parse chunk of code
 #[derive(Debug, PartialEq, Clone)]
 pub enum Token {
@@ -37,10 +39,14 @@ pub enum Token {
     RegisterAddress(u8),
     /// Line that creates a new [Token::Label]
     NewLabel(u64),
+    /// String
+    StringText(String),
     /// Pointer to a line in the code
     Label(u64),
     /// Unprocessed word in the asm
     Word(String),
+    /// Unprocessed list of [Token::StringText]s and [Token::Word]s
+    Line(Box<Vec<Token>>),
     /// Token who's type is known but qualified value is not (e.g. `%ax` vs `0`)
     #[allow(private_interfaces)]
     Unqualified(UnqualifiedToken),
@@ -58,6 +64,7 @@ impl Token {
             Self::Comment         |
             Self::InlineComment   |
             Self::Blank           |
+            Self::Line(_)         |
             Self::NewLabel(_)     |
             Self::Word(_)         |
             Self::Unqualified(_) => false,
@@ -65,6 +72,7 @@ impl Token {
             Self::SignedImmediate(_)    |
             Self::Address(_)      |
             Self::Register(_)     |
+            Self::StringText(_)   |
             Self::SignedRegister(_)     |
             Self::RegisterAddress(_)     |
             Self::Label(_)       => true,
@@ -247,10 +255,22 @@ impl TryFrom<String> for UnqualifiedToken {
 
 /// First pass of the tokenization process.
 /// 
+/// Isolates strings.
+pub(super) fn tokenize_pass1(asm: String) -> TokenizeResult {
+    let lines = asm.split('\n').collect::<Vec<_>>();
+    let mut tokens = Vec::new();
+    let string_regex = regex::Regex::new("\"[^\"]*\"");
+
+    for line in lines {
+        
+    }
+}
+
+/// Second pass of the tokenization process.
+/// 
 /// Separates out [comments](Token::Comment) and [blank lines](Token::Blank)
 /// and splits lines into individual [words](Token::Word) (separates by space)
-/// and tokenizes [Token::String]s
-pub(super) fn tokenize_pass1(asm: String) -> Result<Vec<Token>, AssemblerError> {
+pub(super) fn tokenize_pass2(tokens: Vec<Token>) -> TokenizeResult {
     let lines = asm.split('\n').collect::<Vec<_>>();
     let mut tokens = Vec::new();
 
@@ -277,10 +297,10 @@ pub(super) fn tokenize_pass1(asm: String) -> Result<Vec<Token>, AssemblerError> 
     Ok(tokens)
 }
 
-/// Second pass of the tokenization process
+/// Third pass of the tokenization process
 /// 
 /// Converts [Token::Word] into [unqualified tokens](UnqualifiedToken).
-pub(super) fn tokenize_pass2(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
+pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> TokenizeResult {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -293,10 +313,10 @@ pub(super) fn tokenize_pass2(tokens: Vec<Token>) -> Result<Vec<Token>, Assembler
     Ok(tokens_out)
 }
 
-/// Third pass of the tokenization process
+/// Fourth pass of the tokenization process
 /// 
 /// Converts the [unqualified tokens](UnqualifiedToken) into qualified [Token]s. 
-pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
+pub(super) fn tokenize_pass4(tokens: Vec<Token>) -> TokenizeResult {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -309,7 +329,7 @@ pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> Result<Vec<Token>, Assembler
     Ok(tokens_out)
 }
 
-/// Fourth pass of the tokenization process
+/// Fifth pass of the tokenization process
 /// 
 /// Turns the flattened token list into a tree of nested [Token]s.
 /// ## Examples
@@ -319,7 +339,7 @@ pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> Result<Vec<Token>, Assembler
 ///     // In addition, values that should be `Word`s are `u16`s instead
 ///     assert_eq!(tokenize_pass4(start).unwrap(), vec![Op(Instruction(0x13)), Operands2(Operand(Register(0)), Operand(Immediate(6)))]);
 /// ```
-pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, AssemblerError> {
+pub(super) fn tokenize_pass5<'a>(tokens: Vec<Token>) -> TokenizeResult {
     let mut tokens_out = Vec::new();
     
     let mut i = 0;
@@ -375,10 +395,11 @@ pub(super) fn tokenize_pass4<'a>(tokens: Vec<Token>) -> Result<Vec<Token>, Assem
 }
 
 /// Converts a string of assembly into a list of nested [Token]s
-pub(super) fn tokenize(asm: String) -> Result<Vec<Token>, AssemblerError> {
+pub(super) fn tokenize(asm: String) -> TokenizeResult {
     let pass1 = tokenize_pass1(asm)?;
     let pass2 = tokenize_pass2(pass1)?;
     let pass3 = tokenize_pass3(pass2)?;
     let pass4 = tokenize_pass4(pass3)?;
-    Ok(pass4)
+    let pass5 = tokenize_pass5(pass4)?;
+    Ok(pass5)
 }

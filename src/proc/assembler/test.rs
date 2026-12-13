@@ -60,8 +60,10 @@ fn to_qualified_fail() {
 }
 
 #[test]
-fn tokenize_pass1() {
-    assert_eq!(tokenize::tokenize_pass1(ASM.to_string()).unwrap(), vec![
+fn tokenize_pass2() {
+    let pass1 = tokenize::tokenize_pass1(ASM.to_string()).unwrap();
+
+    assert_eq!(tokenize::tokenize_pass2(pass1).unwrap(), vec![
         Word(String::from("_start:")),
         Comment,
         Word(String::from("MOV")), Word(String::from("%ax")), Word(String::from("6")),
@@ -76,10 +78,11 @@ fn tokenize_pass1() {
 }
 
 #[test]
-fn tokenize_pass2() {
+fn tokenize_pass3() {
     let pass1 = tokenize::tokenize_pass1(ASM.to_string()).unwrap();
+    let pass2 = tokenize::tokenize_pass2(pass1).unwrap();
 
-    assert_eq!(tokenize::tokenize_pass2(pass1).unwrap(), vec![
+    assert_eq!(tokenize::tokenize_pass3(pass2).unwrap(), vec![
         Unqualified(uq::NewLabel(String::from("start"))),
         Comment,
         Unqualified(uq::Instruction(String::from("MOV"))), Unqualified(uq::Register(String::from("ax"))), Unqualified(uq::Immediate(String::from("6"))),
@@ -94,11 +97,12 @@ fn tokenize_pass2() {
 }
 
 #[test]
-fn tokenize_pass3() {
+fn tokenize_pass4() {
     let pass1 = tokenize::tokenize_pass1(ASM.to_string()).unwrap();
     let pass2 = tokenize::tokenize_pass2(pass1).unwrap();
+    let pass3 = tokenize::tokenize_pass3(pass2).unwrap();
 
-    assert_eq!(tokenize::tokenize_pass3(pass2).unwrap(), vec![
+    assert_eq!(tokenize::tokenize_pass4(pass3).unwrap(), vec![
         NewLabel(0x0000000000000000),
         Comment,
         Instruction(IS::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Immediate(6.into()))),
@@ -113,12 +117,13 @@ fn tokenize_pass3() {
 }
 
 #[test]
-fn tokenize_pass4() {
+fn tokenize_pass5() {
     let pass1 = tokenize::tokenize_pass1(ASM.to_string()).unwrap();
     let pass2 = tokenize::tokenize_pass2(pass1).unwrap();
     let pass3 = tokenize::tokenize_pass3(pass2).unwrap();
+    let pass4 = tokenize::tokenize_pass4(pass3).unwrap();
 
-    assert_eq!(tokenize::tokenize_pass4(pass3).unwrap(), vec![
+    assert_eq!(tokenize::tokenize_pass5(pass4).unwrap(), vec![
         NewLabel(0x0000000000000000),
         Comment,
         Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Register(0)))), Box::new(Operand(Box::new(Immediate(6.into()))))))),
@@ -135,11 +140,11 @@ fn tokenize_pass4() {
 #[test]
 fn tokenize_pass4_fail() {
     assert_eq!(
-        tokenize::tokenize_pass4(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Register(0))), Operand(Box::new(Register(0)))]).unwrap_err(),
+        tokenize::tokenize_pass5(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Operand(Box::new(Register(0))), Operand(Box::new(Register(0)))]).unwrap_err(),
         AssemblerError::SyntaxError(Operand(Box::new(Register(0))))
     );
     assert_eq!(
-        tokenize::tokenize_pass4(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Instruction(IS::MOV)]).unwrap_err(),
+        tokenize::tokenize_pass5(vec![Instruction(IS::MOV), Operand(Box::new(Register(0))), Instruction(IS::MOV)]).unwrap_err(),
         AssemblerError::NotAnOperand(Instruction(IS::MOV))
     );
 }
