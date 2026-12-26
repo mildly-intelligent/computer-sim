@@ -24,10 +24,11 @@ This project has also helped me a ton in learning Rust. My code here is probably
 
 ## How to use
 
-- Download the `.zip` file from the [release](https://github.com/mildly-intelligent/computer-sim/releases/tag/v3.0) and extract it.
+- Download the `release_v*.0.zip` file from the [release](https://github.com/mildly-intelligent/computer-sim/releases/tag/v3.0) and extract it.
+  - **IMPORTANT**: The release file is the zip file with release in the name, **not** the one called "Source code" (sorry for not mentioning earlier)
 - `cd` into the directory in your terminal.
 - The `main` file *should* be executable.
   - If not, run the command `chmod +x ./main`
 - Sample scripts are provided in `./assembly/`.
-- To run a script type `./main <FILEPATH>` where `<FILEPATH>` is the path to the script
-- You should get the ending state of the CPU printed to the terminal
+- To run a script type `./main <FILEPATH>` where `<FILEPATH>` is the path to the assembly script
+- `INT` operations that print will be sent to stdout in the terminal
