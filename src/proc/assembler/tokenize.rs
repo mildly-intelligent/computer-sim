@@ -2,6 +2,8 @@ use crate::internal_prelude::*;
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use self::UnqualifiedToken as uq;
+
 type TokenizeResult = Result<Vec<Token>, AssemblerError>;
 
 /// Easy to parse chunk of code
@@ -21,10 +23,8 @@ pub enum Token {
     Operand(Box<Token>),
     /// Comment
     Comment,
-    /// Comment at the end of a line
-    InlineComment,
-    /// Blank line (unused)
-    Blank,
+    /// A newline symbol
+    Newline,
     /// Immediate value
     Immediate(WordU),
     /// Immediate signed value
@@ -40,7 +40,7 @@ pub enum Token {
     /// Line that creates a new [Token::Label]
     NewLabel(u64),
     /// String
-    StringText(String),
+    Str(String),
     /// Pointer to a line in the code
     Label(u64),
     /// Unprocessed word in the asm
@@ -55,27 +55,26 @@ impl Token {
     /// Returns true if the token can be used in [Token::Operand]
     pub fn is_operand(&self) -> bool {
         match self {
-            Self::Op(_,_)         |
-            Self::Instruction(_)  |
-            Self::Operands0       |
-            Self::Operands1(_)    |
-            Self::Operands2(_,_)  |
-            Self::Operand(_)      |
-            Self::Comment         |
-            Self::InlineComment   |
-            Self::Blank           |
-            Self::Line(_)         |
-            Self::NewLabel(_)     |
-            Self::Word(_)         |
-            Self::Unqualified(_) => false,
-            Self::Immediate(_)    |
-            Self::SignedImmediate(_)    |
-            Self::Address(_)      |
-            Self::Register(_)     |
-            Self::StringText(_)   |
-            Self::SignedRegister(_)     |
-            Self::RegisterAddress(_)     |
-            Self::Label(_)       => true,
+            Self::Op(_,_)            |
+            Self::Instruction(_)     |
+            Self::Operands0          |
+            Self::Operands1(_)       |
+            Self::Operands2(_,_)     |
+            Self::Operand(_)         |
+            Self::Comment            |
+            Self::Newline            |
+            Self::Line(_)            |
+            Self::NewLabel(_)        |
+            Self::Word(_)            |
+            Self::Unqualified(_)    => false,
+            Self::Immediate(_)       |
+            Self::SignedImmediate(_) |
+            Self::Address(_)         |
+            Self::Register(_)        |
+            Self::Str(_)             |
+            Self::SignedRegister(_)  |
+            Self::RegisterAddress(_) |
+            Self::Label(_)          => true,
         }
     }
 }
@@ -84,11 +83,11 @@ impl TryFrom<UnqualifiedToken> for Token {
 
     fn try_from(value: UnqualifiedToken) -> Result<Self, Self::Error> {
         let token = match value {
-            UnqualifiedToken::Instruction(op) => {
+            uq::Instruction(op) => {
                 crate::proc::IS::try_from(op)
                     .and_then(|a| Ok(Token::Instruction(a)))
             },
-            UnqualifiedToken::Immediate(imm) => {
+            uq::Immediate(imm) => {
                 let value = imm.parse::<u16>()
                     .or_else(|a| Err(match a.kind() {
                         std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow(imm),
@@ -96,7 +95,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     }))?;
                 Ok(Token::Immediate(value.into()))
             },
-            UnqualifiedToken::ImmediateHex(imm) => {
+            uq::ImmediateHex(imm) => {
                 if !imm.chars().all(|a| char::is_ascii_hexdigit(&a)) {
                     Err(AssemblerError::HexParseError("0x".to_owned() + &imm.clone()))?
                 }
@@ -107,7 +106,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     }))?;
                 Ok(Token::Immediate(value.into()))
             },
-            UnqualifiedToken::SignedImmediate(imm) => {
+            uq::SignedImmediate(imm) => {
                 let value = imm.parse::<i16>()
                     .or_else(|a| Err(match a.kind() {
                         std::num::IntErrorKind::PosOverflow => AssemblerError::NumericOverflow(imm),
@@ -115,7 +114,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     }))?;
                 Ok(Token::SignedImmediate(value.into()))
             },
-            UnqualifiedToken::SignedImmediateHex(imm) => {
+            uq::SignedImmediateHex(imm) => {
                 if !imm.chars().all(|a| char::is_ascii_hexdigit(&a)) {
                     Err(AssemblerError::HexParseError("0x".to_owned() + &imm.clone()))?
                 }
@@ -126,7 +125,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     }))?;
                 Ok(Token::SignedImmediate(value.into()))
             },
-            UnqualifiedToken::Address(adr) => {
+            uq::Address(adr) => {
                 if !adr.chars().all(|a| char::is_ascii_hexdigit(&a)) {
                     Err(AssemblerError::HexParseError("$0x".to_owned() + &adr.clone()))?
                 }
@@ -137,7 +136,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     }))?;
                 Ok(Token::Address(value.into()))
             },
-            UnqualifiedToken::Register(reg) => {
+            uq::Register(reg) => {
                 match reg.as_str() {
                     "ax" => Ok(Token::Register(0)),
                     "bx" => Ok(Token::Register(1)),
@@ -148,7 +147,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     _ => Err(AssemblerError::UnknownRegister(reg)),
                 }
             },
-            UnqualifiedToken::SignedRegister(reg) => {
+            uq::SignedRegister(reg) => {
                 match reg.as_str() {
                     "ax" => Ok(Token::SignedRegister(0)),
                     "bx" => Ok(Token::SignedRegister(1)),
@@ -159,7 +158,7 @@ impl TryFrom<UnqualifiedToken> for Token {
                     _ => Err(AssemblerError::UnknownRegister(reg)),
                 }
             },
-            UnqualifiedToken::RegisterAddress(reg) => {
+            uq::RegisterAddress(reg) => {
                 match reg.as_str() {
                     "ax" => Ok(Token::RegisterAddress(0)),
                     "bx" => Ok(Token::RegisterAddress(1)),
@@ -170,13 +169,16 @@ impl TryFrom<UnqualifiedToken> for Token {
                     _ => Err(AssemblerError::UnknownRegister(reg)),
                 }
             },
-            UnqualifiedToken::NewLabel(lbl) => {
+            uq::String(string) => {
+                Ok(Self::Str(string))
+            }
+            uq::NewLabel(lbl) => {
                 if lbl == "start" { return Ok(Self::NewLabel(0x0000000000000000)) }
                 let mut hasher = DefaultHasher::new();
                 lbl.hash(&mut hasher);
                 Ok(Self::NewLabel(hasher.finish()))
             },
-            UnqualifiedToken::Label(lbl) => {
+            uq::Label(lbl) => {
                 if lbl == "start" { Err(AssemblerError::CannotUseStart)? }
                 let mut hasher = DefaultHasher::new();
                 lbl.hash(&mut hasher);
@@ -215,6 +217,8 @@ pub(super) enum UnqualifiedToken {
     SignedRegister(String),
     /// See [Token::RegisterAddress]
     RegisterAddress(String),
+    /// See [Token::Str]
+    String(String),
     /// See [Token::NewLabel]
     NewLabel(String),
     /// See [Token::Label]
@@ -224,6 +228,7 @@ impl TryFrom<String> for UnqualifiedToken {
     type Error = AssemblerError;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
+        // just realized how ugly this code is holy fuck
         if value.starts_with('%') {
             Ok(Self::Register(value.strip_prefix('%').unwrap_or(&value).to_string()))
         } else if value.starts_with("+%") {
@@ -232,6 +237,8 @@ impl TryFrom<String> for UnqualifiedToken {
             Ok(Self::Address(value.strip_prefix("$0x").unwrap_or(&value).to_string()))
         } else if value.starts_with("$%") {
             Ok(Self::RegisterAddress(value.strip_prefix("$%").unwrap_or(&value).to_string()))
+        } else if value.starts_with('"') && value.ends_with('"') {
+            Ok(Self::String(value.strip_circumfix('"', '"').unwrap_or(&value).to_string()))
         } else if value.starts_with("0x") {
             Ok(Self::ImmediateHex(value.strip_prefix("0x").unwrap_or(&value).to_string()))
         } else if value.chars().all(char::is_numeric) {
@@ -259,48 +266,62 @@ impl TryFrom<String> for UnqualifiedToken {
 pub(super) fn tokenize_pass1(asm: String) -> TokenizeResult {
     let lines = asm.split('\n').collect::<Vec<_>>();
     let mut tokens = Vec::new();
-    let string_regex = regex::Regex::new("\"[^\"]*\"");
+    // let string_regex = regex::Regex::new("\"[^\"]*\"");
 
     for line in lines {
-        
-    }
-}
-
-/// Second pass of the tokenization process.
-/// 
-/// Separates out [comments](Token::Comment) and [blank lines](Token::Blank)
-/// and splits lines into individual [words](Token::Word) (separates by space)
-pub(super) fn tokenize_pass2(tokens: Vec<Token>) -> TokenizeResult {
-    let lines = asm.split('\n').collect::<Vec<_>>();
-    let mut tokens = Vec::new();
-
-    for line in lines {
-        let line = line.trim().split(';').collect::<Vec<_>>();
-        let has_comment = line.len() > 1;
-        let full_comment = line[0].is_empty();
-
-        let mut words = line[0]
-            .trim()
-            .split(' ')
-            .filter(|a| *a != "")
-            .map(|a| Token::Word(a.to_string()))
-            .collect::<Vec<_>>();
-
-        if words.len() == 0 && !has_comment { tokens.push(Token::Blank); }
-        tokens.append(&mut words);
-        if has_comment {
-            if full_comment { tokens.push(Token::Comment); }
-            else { tokens.push(Token::InlineComment); }
+        // Just a slight optimization
+        if line.is_empty() {
+            tokens.push(Token::Newline);
+            continue;
         }
+
+        // I am 100% positive that there is a better way to do this but I don't know it
+        let mut in_string = false;
+        let mut current_string = String::new();
+        let mut in_comment = false;
+
+        for word in line.split(' ') {
+            if in_comment { continue }
+            if in_string {
+                dbg!(word);
+                current_string.push(' ');
+                current_string.push_str(word);
+
+                if word.ends_with('"') {
+                    in_string = false;
+                    tokens.push(Token::Word(current_string.clone()));
+                }
+            }
+
+            if word.is_empty() {
+                continue;
+            } else if word.starts_with('"') {
+                in_string = true;
+                current_string.push_str(word);
+                // We need to end here as well as above because above only handles multi-word strings
+                if word.ends_with('"') {
+                    tokens.push(Token::Word(current_string.clone()));
+                }
+            } else if word.starts_with(';') {
+                in_comment = true;
+            } else {
+                tokens.push(Token::Word(word.to_string()))
+            }
+        }
+
+        if in_comment {
+            tokens.push(Token::Comment);
+        }
+        tokens.push(Token::Newline)
     }
 
     Ok(tokens)
 }
 
-/// Third pass of the tokenization process
+/// Second pass of the tokenization process
 /// 
 /// Converts [Token::Word] into [unqualified tokens](UnqualifiedToken).
-pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> TokenizeResult {
+pub(super) fn tokenize_pass2(tokens: Vec<Token>) -> TokenizeResult {
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -313,10 +334,11 @@ pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> TokenizeResult {
     Ok(tokens_out)
 }
 
-/// Fourth pass of the tokenization process
+/// Third pass of the tokenization process
 /// 
 /// Converts the [unqualified tokens](UnqualifiedToken) into qualified [Token]s. 
-pub(super) fn tokenize_pass4(tokens: Vec<Token>) -> TokenizeResult {
+pub(super) fn tokenize_pass3(tokens: Vec<Token>) -> TokenizeResult {
+    // Help why are some of the tokens in `Operand` where is that coming from?!
     let mut tokens_out = Vec::new();
 
     for token in tokens {
@@ -329,7 +351,7 @@ pub(super) fn tokenize_pass4(tokens: Vec<Token>) -> TokenizeResult {
     Ok(tokens_out)
 }
 
-/// Fifth pass of the tokenization process
+/// Fourth pass of the tokenization process
 /// 
 /// Turns the flattened token list into a tree of nested [Token]s.
 /// ## Examples
@@ -339,7 +361,7 @@ pub(super) fn tokenize_pass4(tokens: Vec<Token>) -> TokenizeResult {
 ///     // In addition, values that should be `Word`s are `u16`s instead
 ///     assert_eq!(tokenize_pass4(start).unwrap(), vec![Op(Instruction(0x13)), Operands2(Operand(Register(0)), Operand(Immediate(6)))]);
 /// ```
-pub(super) fn tokenize_pass5<'a>(tokens: Vec<Token>) -> TokenizeResult {
+pub(super) fn tokenize_pass4(tokens: Vec<Token>) -> TokenizeResult {
     let mut tokens_out = Vec::new();
     
     let mut i = 0;
@@ -381,10 +403,9 @@ pub(super) fn tokenize_pass5<'a>(tokens: Vec<Token>) -> TokenizeResult {
                     _ => unreachable!(),
                 }
             },
-            Token::NewLabel(_) => Ok(token.clone()),
-            Token::Blank    |
-            Token::Comment => Ok(token.clone()),
-            Token::InlineComment => Ok(token.clone()),
+            Token::NewLabel(_) |
+            Token::Comment     |
+            Token::Newline    => Ok(token.clone()),
             _ => Err(AssemblerError::SyntaxError(token.clone())),
         }?);
 
@@ -400,6 +421,5 @@ pub(super) fn tokenize(asm: String) -> TokenizeResult {
     let pass2 = tokenize_pass2(pass1)?;
     let pass3 = tokenize_pass3(pass2)?;
     let pass4 = tokenize_pass4(pass3)?;
-    let pass5 = tokenize_pass5(pass4)?;
-    Ok(pass5)
+    Ok(pass4)
 }

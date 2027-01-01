@@ -23,6 +23,8 @@ pub enum Line {
     Blank,
 }
 
+/// Pre-pass of the assembler
+
 /// First pass of the assembler
 /// 
 /// Parses the tokens into individual lines.
@@ -73,8 +75,7 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
             },
             Token::NewLabel(lbl) => calls.push(Line::Label(lbl)),
             Token::Comment => calls.push(Line::Comment),
-            Token::InlineComment => (),
-            Token::Blank => calls.push(Line::Blank),
+            Token::Newline => calls.push(Line::Blank),
             _ => continue,
         }
     }
