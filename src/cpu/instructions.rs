@@ -243,20 +243,22 @@ pub unsafe fn MOV(cpu: &mut Cpu, Args2(a, b): Args2) -> Status {
         }
         Value::Addr(addr) => {
             match b {
-                Value::Reg(regB)   => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB).into()),
-                Value::RegI(regB)  => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB)),
-                Value::Imm(imm)  => cpu.ram.store_word_unchecked(addr.into(), imm.into()),
-                Value::ImmI(imm) => cpu.ram.store_word_unchecked(addr.into(), imm.raw().into()),
+                Value::Reg(regB)     => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB).into()),
+                Value::RegI(regB)    => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB)),
+                Value::Imm(imm)    => cpu.ram.store_word_unchecked(addr.into(), imm.into()),
+                Value::ImmI(imm)   => cpu.ram.store_word_unchecked(addr.into(), imm.raw().into()),
+                Value::String(s) => cpu.ram.store_string(addr.into(), s).unwrap(),
                 other => return cpu.fail(RuntimeError::TypeError(other)),
             }
         },
         Value::RegAddr(index) => {
             let addr = cpu.get_reg(index);
             match b {
-                Value::Reg(regB)   => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB).into()),
-                Value::RegI(regB)  => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB)),
-                Value::Imm(imm)  => cpu.ram.store_word_unchecked(addr.into(), imm.into()),
-                Value::ImmI(imm) => cpu.ram.store_word_unchecked(addr.into(), imm.raw().into()),
+                Value::Reg(regB)     => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB).into()),
+                Value::RegI(regB)    => cpu.ram.store_word_unchecked(addr.into(), cpu.get_reg(regB)),
+                Value::Imm(imm)    => cpu.ram.store_word_unchecked(addr.into(), imm.into()),
+                Value::ImmI(imm)   => cpu.ram.store_word_unchecked(addr.into(), imm.raw().into()),
+                Value::String(s) => cpu.ram.store_string(addr.into(), s).unwrap(),
                 other => return cpu.fail(RuntimeError::TypeError(other)),
             }
         },

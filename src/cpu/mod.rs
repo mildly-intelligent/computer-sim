@@ -176,7 +176,6 @@ impl Cpu {
         let mut string = String::new();
         loop {
             let byte = self.read_rom_byte()?;
-            dbg!(byte);
             string.push(byte.into());
 
             if byte == b'\0' { break }
@@ -209,7 +208,7 @@ impl Cpu {
             0b0000_0100 => Arg::RegAddr(self.read_rom_byte()?),
             0b0000_0101 => Arg::RegI(self.read_rom_byte()?),
             0b0000_0110 => Arg::ImmI(WordI::new(self.read_rom_byte()?, self.read_rom_byte()?)),
-            0b0111_0000 => Arg::String(self.read_rom_string()?),
+            0b0000_0111 => Arg::String(self.read_rom_string()?),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let call = InstructionCall {
