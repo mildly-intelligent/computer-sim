@@ -163,7 +163,7 @@ impl Cpu {
     }
 
     /// Reads a single byte from the program ROM and advances the ip
-    fn read_program_rom(&mut self) -> Result<u8, RuntimeError> {
+    fn read_rom_byte(&mut self) -> CpuResult<u8> {
         if self.ip.get() >= 0x1000 { Err(RuntimeError::InstructionOverflow)? }
         let addr = (self.ip + 0xE000).into();
         let out = self.ram.get(addr)?;
@@ -171,29 +171,44 @@ impl Cpu {
         Ok(out)
     }
 
-    /// Reads a full call from the program ROM
-    fn read_instruction(&mut self) -> Result<InstructionCall, RuntimeError> {
-        let instruction = IS::try_from(self.read_program_rom()?)?;
+    /// Reads a string from the program ROM and advances the ip, will keep reading until a \0 is encountered
+    fn read_rom_string(&mut self) -> CpuResult<String> {
+        let mut string = String::new();
+        loop {
+            let byte = self.read_rom_byte()?;
+            string.push(byte.into());
 
-        let types = self.read_program_rom()?;
+            if byte == b'\0' { break }
+        }
+
+        Ok(string)
+    }
+
+    /// Reads a full call from the program ROM
+    fn read_instruction(&mut self) -> CpuResult<InstructionCall> {
+        let instruction = IS::try_from(self.read_rom_byte()?)?;
+
+        let types = self.read_rom_byte()?;
         let operand1 = match types & 0b11110000 {
             0b0000_0000 => Arg::None,
-            0b0001_0000 => Arg::Reg(self.read_program_rom()?),
-            0b0010_0000 => Arg::Addr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0011_0000 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0100_0000 => Arg::RegAddr(self.read_program_rom()?),
-            0b0101_0000 => Arg::RegI(self.read_program_rom()?),
-            0b0110_0000 => Arg::ImmI(WordI::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0001_0000 => Arg::Reg(self.read_rom_byte()?),
+            0b0010_0000 => Arg::Addr(WordU::new(self.read_rom_byte()?, self.read_rom_byte()?)),
+            0b0011_0000 => Arg::Imm(WordU::new(self.read_rom_byte()?, self.read_rom_byte()?)),
+            0b0100_0000 => Arg::RegAddr(self.read_rom_byte()?),
+            0b0101_0000 => Arg::RegI(self.read_rom_byte()?),
+            0b0110_0000 => Arg::ImmI(WordI::new(self.read_rom_byte()?, self.read_rom_byte()?)),
+            0b0000_0111 => Arg::String(self.read_rom_string()?),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let operand2 = match types & 0b00001111 {
             0b0000_0000 => Arg::None,
-            0b0000_0001 => Arg::Reg(self.read_program_rom()?),
-            0b0000_0010 => Arg::Addr(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0000_0011 => Arg::Imm(WordU::new(self.read_program_rom()?, self.read_program_rom()?)),
-            0b0000_0100 => Arg::RegAddr(self.read_program_rom()?),
-            0b0000_0101 => Arg::RegI(self.read_program_rom()?),
-            0b0000_0110 => Arg::ImmI(WordI::new(self.read_program_rom()?, self.read_program_rom()?)),
+            0b0000_0001 => Arg::Reg(self.read_rom_byte()?),
+            0b0000_0010 => Arg::Addr(WordU::new(self.read_rom_byte()?, self.read_rom_byte()?)),
+            0b0000_0011 => Arg::Imm(WordU::new(self.read_rom_byte()?, self.read_rom_byte()?)),
+            0b0000_0100 => Arg::RegAddr(self.read_rom_byte()?),
+            0b0000_0101 => Arg::RegI(self.read_rom_byte()?),
+            0b0000_0110 => Arg::ImmI(WordI::new(self.read_rom_byte()?, self.read_rom_byte()?)),
+            0b0000_0111 => Arg::String(self.read_rom_string()?),
             _ => Err(RuntimeError::MalformedTypeByte(types))?,
         };
         let call = InstructionCall {

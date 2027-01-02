@@ -71,7 +71,7 @@ impl Ram {
                 .and(Ok(self.get_word_unchecked(addr)))
         }
     }
-    /// [Self::get_word_unchecked] but will not check for permissions
+    /// [Self::get_word] but will not check for permissions
     pub unsafe fn get_word_unchecked(&self, addr: u16) -> u16 {
         ((self.0[addr as usize + 1] as u16) << 8) + self.0[addr as usize] as u16
     }
@@ -84,7 +84,7 @@ impl Ram {
                 .and(Ok(self.get_bytes_unchecked(addr, bytes)))
         }
     }
-    /// [Self::get_bytes_unchecked] but will not check for permissions
+    /// [Self::get_bytes] but will not check for permissions
     pub unsafe fn get_bytes_unchecked(&self, addr: u16, bytes: usize) -> Vec<u8> {
         let addr = addr as usize;
         self.0.to_vec()[addr..addr+bytes].to_vec()
@@ -98,7 +98,7 @@ impl Ram {
                 .and(Ok(self.store_unchecked(addr, value)))
         }
     }
-    /// [Self::store_unchecked] but will not check for permissions
+    /// [Self::store] but will not check for permissions
     pub unsafe fn store_unchecked(&mut self, addr: u16, value: u8) {
         self.0[addr as usize] = value;
     }
@@ -111,7 +111,7 @@ impl Ram {
                 .and(Ok(self.store_word_unchecked(addr, value)))
         }
     }
-    /// [Self::store_word_unchecked] but will not check for permissions
+    /// [Self::store_word] but will not check for permissions
     pub unsafe fn store_word_unchecked(&mut self, addr: u16, value: WordU) {
         self.0[addr as usize] = value.low();
         self.0[addr as usize + 1] = value.high();
@@ -125,7 +125,7 @@ impl Ram {
                 .and(Ok(self.store_bytes_unchecked(addr, bytes)))
         }
     }
-    /// [Self::store_bytes_unchecked] but will not check for permissions
+    /// [Self::store_bytes] but will not check for permissions
     pub unsafe fn store_bytes_unchecked(&mut self, addr: u16, bytes: Vec<u8>) {
         for (i, byte) in bytes.iter().enumerate() {
             unsafe { self.store_unchecked(i as u16 + addr, *byte); }

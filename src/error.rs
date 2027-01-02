@@ -1,6 +1,9 @@
 use crate::internal_prelude::*;
 use crate::values::Value;
 
+/// Alias for a result with the error being [RuntimeError]
+pub type CpuResult<T> = Result<T, RuntimeError>;
+
 #[allow(private_bounds)]
 pub trait ErrorTrait
   : std::error::Error

@@ -45,7 +45,8 @@ impl _Args {
             .count()
     }
 
-    /// Gets the types of the two arguments as a 4-bit chunk
+    /// Gets the types of the two arguments as two 4-bit chunks packed into a byte
+    /// The most significant chunk is the first argument
     /// ## Example
     /// ```
     /// use computer::{prelude::*, proc::_Args};
@@ -53,33 +54,10 @@ impl _Args {
     /// assert_eq!(args.get_types(), 0b0011_0001);
     /// ```
     pub fn get_types(&self) -> u8 {
-        let a: u8 = match &self.0 {
-            Arg::None   => 0b0000,
-            Arg::Reg(_) => 0b0001,
-            Arg::Addr(_) => 0b0010,
-            Arg::Lbl(_)  |
-            Arg::Imm(_) => 0b0011,
-            Arg::RegAddr(_) => 0b0100,
-            Arg::RegI(_) => 0b0101,
-            Arg::ImmI(_) => 0b0110,
-            Arg::String(_) => 0b0111,
-        };
-        let b: u8 = match &self.1 {
-            Arg::None   => 0b0000,
-            Arg::Reg(_) => 0b0001,
-            Arg::Addr(_) => 0b0010,
-            Arg::Lbl(_)  |
-            Arg::Imm(_) => 0b0011,
-            Arg::RegAddr(_) => 0b0100,
-            Arg::RegI(_) => 0b0101,
-            Arg::ImmI(_) => 0b0110,
-            Arg::String(_) => 0b0111,
-        };
-
-        (a << 4) + b
+        (self.0.get_type() << 4) + self.1.get_type()
     }
 
-    /// Gets the size in bytes of the value
+    /// Gets the size in bytes of the values
     /// # Example
     /// ```
     /// use computer::{prelude::*, proc::_Args};
@@ -87,34 +65,7 @@ impl _Args {
     /// assert_eq!(args.get_size(), 3);
     /// ```
     pub fn get_size(&self) -> usize {
-        (match self.get_types() & 0b11110000 {
-            0b0000_0000 => 0,
-            0b0100_0000  |
-            0b0001_0000 => 1,
-            0b0010_0000  |
-            0b0101_0000  |
-            0b0110_0000  |
-            0b0011_0000 => 2,
-            _ => unreachable!(),
-        }) + 
-        match self.get_types() & 0b00001111 {
-            0b0000_0000 => 0,
-            0b0000_0100  |
-            0b0000_0001 => 1,
-            0b0000_0010  |
-            0b0000_0101  |
-            0b0000_0110  |
-            0b0000_0011 => 2,
-            _ => unreachable!(),
-        }
-    }
-}
-impl Into<(Option<Word>, Option<Word>)> for _Args {
-    fn into(self) -> (Option<Word>, Option<Word>) {
-        (
-            Value::try_from(self.0).ok().and_then(|a| Some(a.into())),
-            Value::try_from(self.1).ok().and_then(|a| Some(a.into())),
-        )
+        self.0.get_size() + self.1.get_size()
     }
 }
 impl TryInto<Args0> for _Args {
@@ -174,40 +125,10 @@ impl InstructionCall {
     /// assert_eq!(call.as_bytes(), vec![0x01, 0b0010_0100, 0x00, 0x50, 0x03]);
     /// ```
     pub fn as_bytes(&self) -> Vec<u8> {
-        let (arg1, arg2) = self.args.clone().into();
         let mut bytes = vec![self.instruction.clone().get_opcode(), self.args.get_types()];
-        match self.args.num() {
-            0 => (),
-            1 => {
-                match self.args.0.get_size() {
-                    1 => bytes.push(arg1.unwrap().low()),
-                    2 => {
-                        bytes.push(arg1.unwrap().low());
-                        bytes.push(arg1.unwrap().high());
-                    },
-                    _ => unreachable!()
-                }
-            },
-            2 => {
-                match self.args.0.get_size() {
-                    1 => bytes.push(arg1.unwrap().low()),
-                    2 => {
-                        bytes.push(arg1.unwrap().low());
-                        bytes.push(arg1.unwrap().high());
-                    },
-                    _ => unreachable!()
-                }
-                match self.args.1.get_size() {
-                    1 => bytes.push(arg2.unwrap().low()),
-                    2 => {
-                        bytes.push(arg2.unwrap().low());
-                        bytes.push(arg2.unwrap().high());
-                    },
-                    _ => unreachable!()
-                }
-            },
-            _ => unreachable!(),
-        }
+        bytes.append(&mut self.args.0.as_bytes());
+        bytes.append(&mut self.args.1.as_bytes());
+        println!();
 
         bytes
     }
