@@ -3,6 +3,8 @@ use std::fmt::Display;
 mod numbers;
 pub use numbers::*;
 
+use crate::proc::assembler::Token;
+
 /// Enumeration of allowable values
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -24,27 +26,11 @@ pub enum Value {
 }
 impl Value {
     pub fn get_type(&self) -> u8 {
-        match self {
-            Self::Reg(_)     => 0b0001,
-            Self::Addr(_)    => 0b0010,
-            Self::Imm(_)     => 0b0011,
-            Self::RegAddr(_) => 0b0100,
-            Self::ImmI(_)    => 0b0101,
-            Self::RegI(_)    => 0b0110,
-            Self::String(_)  => 0b0111,
-        }
+        Arg::from(Some(self.clone())).get_type()
     }
 
     pub fn get_size(&self) -> usize {
-        match self {
-            Self::RegAddr(_) |
-            Self::RegI(_)    |
-            Self::Reg(_)    => 1,
-            Self::Addr(_)    |
-            Self::ImmI(_)    |
-            Self::Imm(_)    => 2,
-            Self::String(_) => 0,
-        }
+        Arg::from(Some(self.clone())).get_size()
     }
 }
 impl Display for Value {
@@ -149,17 +135,67 @@ impl Arg {
         !self.is_none()
     }
 
+    /// Returns the 4-bit value corresponding to the argument's type
+    pub fn get_type(&self) -> u8 {
+        match self {
+            Arg::None       => 0b0000,
+            Arg::Reg(_)     => 0b0001,
+            Arg::Addr(_)    => 0b0010,
+            Arg::Lbl(_)      |
+            Arg::Imm(_)     => 0b0011,
+            Arg::RegAddr(_) => 0b0100,
+            Arg::RegI(_)    => 0b0101,
+            Arg::ImmI(_)    => 0b0110,
+            Arg::String(_)  => 0b0111,
+        }
+    }
+
     /// Returns the number of bytes
     pub fn get_size(&self) -> usize {
-        Value::try_from(self.to_owned()).and_then(|a| Ok(a.get_size())).unwrap_or(0)
+        match self {
+            Arg::None       => 0,
+            Arg::RegI(_)     |
+            Arg::RegAddr(_)  |
+            Arg::Reg(_)     => 1,
+            Arg::Addr(_)     |
+            Arg::Lbl(_)      |
+            Arg::Imm(_)      |
+            Arg::ImmI(_)    => 2,
+            Arg::String(s) => {
+                s.len() + 1 // Add one to account for trailing \0
+            }
+        }
+    }
+
+    /// Gets the bytes of the argument
+    pub fn as_bytes(&self) -> Vec<u8> {
+        if let Self::String(s) = self {
+            let mut bytes: Vec<_> = s.bytes().collect();
+            bytes.push(b'\0');
+            bytes
+        } else {
+            let word: Option<Word> = self.clone().into();
+            match self.get_size() {
+                0 => vec![],
+                1 => vec![word.unwrap().low()],
+                2 => vec![word.unwrap().low(), word.unwrap().high()],
+                _ => unreachable!()
+            }
+        }
     }
 
     /// Returns true if the value is signed ([Self::RegI] will be false because it stores an unsigned index)
-    pub fn is_sized(&self) -> bool {
+    pub fn is_signed(&self) -> bool {
         match self {
             Self::ImmI(_) => true,
             _ => false,
         }
+    }
+}
+impl Into<Option<Word>> for Arg {
+    fn into(self) -> Option<Word> {
+        // i just realized this is probably not a good way to do this
+        Value::try_from(self).ok().and_then(|a| Some(a.into()))
     }
 }
 impl From<Option<Value>> for Arg {
@@ -176,6 +212,23 @@ impl From<Option<Value>> for Arg {
                 Value::String(string) => Arg::String(string),
             },
         }
+    }
+}
+impl TryFrom<Token> for Arg {
+    type Error = ();
+
+    fn try_from(value: Token) -> Result<Self, Self::Error> {
+        Ok(match value {
+            Token::Register(v) => Arg::Reg(v),
+            Token::SignedRegister(v) => Arg::RegI(v),
+            Token::Address(v) => Arg::Addr(v),
+            Token::RegisterAddress(v) => Arg::RegAddr(v),
+            Token::Immediate(v) => Arg::Imm(v),
+            Token::SignedImmediate(v) => Arg::ImmI(v),
+            Token::Str(v) => Arg::String(v),
+            Token::Label(v) => Arg::Lbl(v),
+            _ => Err(())?
+        })
     }
 }
 impl Display for Arg {

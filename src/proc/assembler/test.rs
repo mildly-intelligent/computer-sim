@@ -14,9 +14,9 @@ const ASM: &'static str = "_start:
     ADD +%dx -5
     PUSH \"mrraow~\" ; :3
 
-    _test:
-        JMP _test
-    HLT";
+_test:
+    JMP _test
+HLT";
 
 #[test]
 fn to_unqualified() {
@@ -175,10 +175,11 @@ fn assemble_pass1() {
     assert_eq!(super::assemble_pass1(tokens).unwrap(), vec![
         Line::Label(0x0000000000000000),
         Line::Comment,
-        Line::Call(IC::try_new(IS::MOV, Arg::Reg(0), Arg::Imm(6.into())).unwrap()),
-        Line::Call(IC::try_new(IS::INC, Arg::Reg(2), Arg::None).unwrap()),
-        Line::Call(IC::try_new(IS::MOV, Arg::Addr(0x5009.into()), Arg::RegAddr(1)).unwrap()),
-        Line::Call(IC::try_new(IS::ADD, Arg::RegI(3), Arg::ImmI((-5i16).into())).unwrap()),
+        Line::Call(IC::try_new(IS::MOV,  Arg::Reg(0),                          Arg::Imm(6.into())).unwrap()),
+        Line::Call(IC::try_new(IS::INC,  Arg::Reg(2),                          Arg::None).unwrap()),
+        Line::Call(IC::try_new(IS::MOV,  Arg::Addr(0x5009.into()),             Arg::RegAddr(1)).unwrap()),
+        Line::Call(IC::try_new(IS::ADD,  Arg::RegI(3),                         Arg::ImmI((-5i16).into())).unwrap()),
+        Line::Call(IC::try_new(IS::PUSH, Arg::String(String::from("mrraow~")), Arg::None).unwrap()),
         Line::Blank,
         Line::Label(0xC7DEDB4632EEC24C),
             Line::Call(IC::try_new(IS::JMP, Arg::Lbl(0xC7DEDB4632EEC24C), Arg::None).unwrap()),
@@ -192,15 +193,16 @@ fn assemble_pass2() {
     let pass1 = super::assemble_pass1(tokens).unwrap();
 
     assert_eq!(super::assemble_pass2(pass1).unwrap(), (
-        HashMap::from([(0x0000000000000000, 4), (0xC7DEDB4632EEC24C, 23)]),
+        HashMap::from([(0x0000000000000000, 4), (0xC7DEDB4632EEC24C, 32)]),
         vec![
             Line::Call(IC::try_new(IS::JMP, Arg::Lbl(0x0000000000000000), Arg::None).unwrap()),
             Line::Label(0x0000000000000000),
             Line::Comment,
-            Line::Call(IC::try_new(IS::MOV, Arg::Reg(0),      Arg::Imm(6.into())).unwrap()),
-            Line::Call(IC::try_new(IS::INC, Arg::Reg(2), Arg::None).unwrap()),
-            Line::Call(IC::try_new(IS::MOV, Arg::Addr(0x5009.into()), Arg::RegAddr(1)).unwrap()),
-            Line::Call(IC::try_new(IS::ADD, Arg::RegI(3), Arg::ImmI((-5i16).into())).unwrap()),
+            Line::Call(IC::try_new(IS::MOV,  Arg::Reg(0),              Arg::Imm(6.into())).unwrap()),
+            Line::Call(IC::try_new(IS::INC,  Arg::Reg(2),              Arg::None).unwrap()),
+            Line::Call(IC::try_new(IS::MOV,  Arg::Addr(0x5009.into()), Arg::RegAddr(1)).unwrap()),
+            Line::Call(IC::try_new(IS::ADD,  Arg::RegI(3),             Arg::ImmI((-5i16).into())).unwrap()),
+            Line::Call(IC::try_new(IS::PUSH, Arg::String(String::from("mrraow~")), Arg::None).unwrap()),
             Line::Blank,
             Line::Label(0xC7DEDB4632EEC24C),
                 Line::Call(IC::try_new(IS::JMP, Arg::Lbl(0xC7DEDB4632EEC24C), Arg::None).unwrap()),
@@ -217,25 +219,31 @@ fn assemble_pass3() {
 
 
     assert_eq!(super::assemble_pass3(pass2).unwrap(), vec![
-        0x20, 0b0011_0000, 0x04, 0x00,
-        0x01, 0b0001_0011, 0x0, 0x06,0x0,
-        0x16, 0b0001_0000, 0x2,
-        0x01, 0b0010_0100, 0x09,0x50, 0x1,
-        0x10, 0b0101_0110, 0x3, 0xFB,0xFF,
-        0x20, 0b0011_0000, 23, 0x00,
-        0xFF, 0b0000_0000,
+        0x20, 0b0011_0000, 0x04, 0x00,       // %ip=4;  JMP _start
+        // _start:
+        0x01, 0b0001_0011, 0x_0, 0x06, 0x00, // %ip=9;  MOV %ax 6
+        0x16, 0b0001_0000, 0x_2,             // %ip=12; INC %cx
+        0x01, 0b0010_0100, 0x09, 0x50, 0x_1, // %ip=17; MOV $0x5009 %bx
+        0x10, 0b0101_0110, 0x_3, 0xFB, 0xFF, // %ip=22; ADD +%dx -15
+        0x02, 0b0111_0000, b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'\0', // %ip=32; PUSH "mrraow~"
+        // _test:
+        0x20, 0b0011_0000, 32, 0,            // %ip=36; JMP _test
+        0xFF, 0b0000_0000,                   // %ip=38; HLT
     ])
 }
 
 #[test]
 fn assemble() {
     assert_eq!(super::assemble(&ASM.to_string()).unwrap(), vec![
-        0x20, 0b0011_0000, 0x04, 0x00,
-        0x01, 0b0001_0011, 0x0, 0x06,0x0,
-        0x16, 0b0001_0000, 0x2,
-        0x01, 0b0010_0100, 0x09,0x50, 0x1,
-        0x10, 0b0101_0110, 0x3, 0xFB,0xFF,
-        0x20, 0b0011_0000, 23, 0x00,
-        0xFF, 0b0000_0000,
+        0x20, 0b0011_0000, 0x04, 0x00,       // %ip=4;  JMP _start
+        // _start:
+        0x01, 0b0001_0011, 0x_0, 0x06, 0x00, // %ip=9;  MOV %ax 6
+        0x16, 0b0001_0000, 0x_2,             // %ip=12; INC %cx
+        0x01, 0b0010_0100, 0x09, 0x50, 0x_1, // %ip=17; MOV $0x5009 %bx
+        0x10, 0b0101_0110, 0x_3, 0xFB, 0xFF, // %ip=22; ADD +%dx -15
+        0x02, 0b0111_0000, b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'\0', // %ip=32; PUSH "mrraow~"
+        // _test:
+        0x20, 0b0011_0000, 32, 0,            // %ip=36; JMP _test
+        0xFF, 0b0000_0000,                   // %ip=38; HLT
     ]);
 }

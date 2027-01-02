@@ -8,7 +8,7 @@ use crate::{internal_prelude::*, proc::InstructionCall};
 pub use tokenize::Token;
 use crate::proc::InstructionCall as IC;
 
-use std::collections::HashMap;
+use std::{collections::HashMap, ops::Deref};
 
 /// Possible things a line of code can be
 #[derive(Debug, PartialEq)]
@@ -22,18 +22,26 @@ pub enum Line {
     /// Blank line
     Blank,
 }
-
-/// Pre-pass of the assembler
+impl std::fmt::Display for Line {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Call(instruction_call) => write!(f, "{instruction_call}"),
+            Self::Label(_) => write!(f, "New label"),
+            Self::Comment => write!(f, "; ..."),
+            Self::Blank => write!(f, ""),
+        }
+    }
+}
 
 /// First pass of the assembler
 /// 
 /// Parses the tokens into individual lines.
 /// Also turns [Token::Op]s into an integrated [instruction call](IC) that can be ran on the cpu.
 fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
-    let mut calls = Vec::new();
+    let mut lines = Vec::new();
 
-    for token in tokens {
-        match token {
+    for (i, token) in tokens.iter().enumerate() {
+        match token.clone() {
             Token::Op(instruction, operands) => {
                 let Token::Instruction(instruction) = *instruction else { Err(AssemblerError::NotAnInstruction(*instruction))? };
                 let (arg1, arg2) = match *operands {
@@ -44,43 +52,41 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
                 };
                 let arg1 = Ok(if arg1.is_some() {
                     let arg1 = arg1.unwrap();
-                    let Token::Operand(operand) = arg1 else { return Err(AssemblerError::NotAnOperand(arg1.clone())) };
-                    match *operand {
-                        Token::Register(v) => Arg::Reg(v),
-                        Token::SignedRegister(v) => Arg::RegI(v),
-                        Token::Address(v) => Arg::Addr(v),
-                        Token::RegisterAddress(v) => Arg::RegAddr(v),
-                        Token::Immediate(v) => Arg::Imm(v),
-                        Token::SignedImmediate(v) => Arg::ImmI(v),
-                        Token::Label(v) => Arg::Lbl(v),
-                        _ => return Err(AssemblerError::NotAnOperand(*operand))
-                    }
+                    let Token::Operand(operand) = arg1 else { Err(AssemblerError::NotAnOperand(arg1.clone()))? };
+                    operand.deref().clone()
+                        .try_into()
+                        .map_err(|_| AssemblerError::NotAnOperand(*operand.clone()))?
                 } else { Arg::None })?;
                 let arg2 = Ok(if arg2.is_some() {
                     let arg2 = arg2.unwrap();
-                    let Token::Operand(operand) = arg2 else { return Err(AssemblerError::NotAnOperand(arg2.clone())) };
-                    match *operand {
-                        Token::Register(v) => Arg::Reg(v),
-                        Token::SignedRegister(v) => Arg::RegI(v),
-                        Token::Address(v) => Arg::Addr(v),
-                        Token::RegisterAddress(v) => Arg::RegAddr(v),
-                        Token::Immediate(v) => Arg::Imm(v),
-                        Token::SignedImmediate(v) => Arg::ImmI(v),
-                        Token::Label(v) => Arg::Lbl(v),
-                        _ => return Err(AssemblerError::NotAnOperand(*operand))
-                    }
+                    let Token::Operand(operand) = arg2 else { Err(AssemblerError::NotAnOperand(arg2.clone()))? };
+                    operand.deref().clone()
+                        .try_into()
+                        .map_err(|_| AssemblerError::NotAnOperand(*operand.clone()))?
                 } else { Arg::None })?;
 
-                calls.push(Line::Call(IC::try_new(instruction, arg1, arg2).unwrap()));
+                lines.push(Line::Call(IC::try_new(instruction.clone(), arg1, arg2).unwrap()));
             },
-            Token::NewLabel(lbl) => calls.push(Line::Label(lbl)),
-            Token::Comment => calls.push(Line::Comment),
-            Token::Newline => calls.push(Line::Blank),
+            Token::NewLabel(lbl) => lines.push(Line::Label(lbl)),
+            Token::Comment => {
+                // If the previous token is a newline that means the whole line is a comment
+                // If it's the first token and it's a comment that also means it's the entire line
+                if matches!(tokens.get(i-1), Some(Token::Newline)) || i == 0 {
+                    lines.push(Line::Comment)
+                }
+            },
+            Token::Newline => {
+                // If the previous token was also a newline that means it's a blank
+                // If there's a newline on the zeroth token that is also blank
+                if matches!(tokens.get(i-1), Some(Token::Newline)) || i == 0 {
+                    lines.push(Line::Blank)
+                }
+            },
             _ => continue,
         }
     }
 
-    Ok(calls)
+    Ok(lines)
 }
 
 /// Second pass of the assembler.
@@ -89,13 +95,14 @@ fn assemble_pass1(tokens: Vec<Token>) -> Result<Vec<Line>, AssemblerError> {
 fn assemble_pass2(lines: Vec<Line>) -> Result<(HashMap<u64, u16>, Vec<Line>), AssemblerError> {
     let mut labels = HashMap::new();
 
-    let mut ip = 0;
+    let mut ip = 4; // We start at four because the assembler prepends `JMP _start` to the script which is 4 bytes
     for line in &lines {
         match line {
             Line::Call(call) => { ip += call.get_size() as u16; },
-            Line::Label(lbl) => { labels.insert(*lbl, ip+4); }, // Add 4 to account for the `JMP _start` line
+            Line::Label(lbl) => { labels.insert(*lbl, ip); },
             _ => (),
         }
+        println!("{ip}: {line}");
     }
 
     if !labels.contains_key(&0x00000000) { Err(AssemblerError::StartNotFound)? }

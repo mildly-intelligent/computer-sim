@@ -283,7 +283,6 @@ pub(super) fn tokenize_pass1(asm: String) -> TokenizeResult {
         for word in line.split(' ') {
             if in_comment { continue }
             if in_string {
-                dbg!(word);
                 current_string.push(' ');
                 current_string.push_str(word);
 
