@@ -287,8 +287,10 @@ pub(super) fn tokenize_pass1(asm: String) -> TokenizeResult {
                 current_string.push_str(word);
 
                 if word.ends_with('"') {
-                    in_string = false;
                     tokens.push(Token::Word(current_string.clone()));
+                    in_string = false;
+                    current_string = String::new();
+                    continue;
                 }
             }
 

@@ -12,7 +12,7 @@ const ASM: &'static str = "_start:
     INC %cx
     MOV $0x5009 $%bx ; test
     ADD +%dx -5
-    PUSH \"mrraow~\" ; :3
+    PUSH \"mrrrp mrraow~\" ; :3
 
 _test:
     JMP _test
@@ -33,6 +33,7 @@ fn to_unqualified() {
     assert_eq!(uq::try_from(String::from("64")).unwrap(), uq::Immediate(String::from("64")));
 
     assert_eq!(uq::try_from(String::from("\"mrrrp~\"")).unwrap(), uq::String(String::from("mrrrp~")));
+    assert_eq!(uq::try_from(String::from("\"mrrrp meow~\"")).unwrap(), uq::String(String::from("mrrrp meow~")));
 }
 
 #[test]
@@ -71,7 +72,7 @@ fn tokenize_pass1() {
         Word(String::from("INC")), Word(String::from("%cx")), Newline,
         Word(String::from("MOV")), Word(String::from("$0x5009")), Word(String::from("$%bx")), Comment, Newline,
         Word(String::from("ADD")), Word(String::from("+%dx")), Word(String::from("-5")), Newline,
-        Word(String::from("PUSH")), Word(String::from("\"mrraow~\"")), Comment, Newline,
+        Word(String::from("PUSH")), Word(String::from("\"mrrrp mrraow~\"")), Comment, Newline,
         Newline,
         Word(String::from("_test:")), Newline,
             Word(String::from("JMP")), Word(String::from("_test")), Newline,
@@ -90,7 +91,7 @@ fn tokenize_pass2() {
         Unqualified(uq::Instruction(String::from("INC"))), Unqualified(uq::Register(String::from("cx"))), Newline,
         Unqualified(uq::Instruction(String::from("MOV"))), Unqualified(uq::Address(String::from("5009"))), Unqualified(uq::RegisterAddress(String::from("bx"))), Comment, Newline,
         Unqualified(uq::Instruction(String::from("ADD"))), Unqualified(uq::SignedRegister(String::from("dx"))), Unqualified(uq::SignedImmediate(String::from("-5"))), Newline,
-        Unqualified(uq::Instruction(String::from("PUSH"))), Unqualified(uq::String(String::from("mrraow~"))), Comment, Newline,
+        Unqualified(uq::Instruction(String::from("PUSH"))), Unqualified(uq::String(String::from("mrrrp mrraow~"))), Comment, Newline,
         Newline,
         Unqualified(uq::NewLabel(String::from("test"))), Newline,
             Unqualified(uq::Instruction(String::from("JMP"))), Unqualified(uq::Label(String::from("test"))), Newline,
@@ -110,7 +111,7 @@ fn tokenize_pass3() {
         Instruction(IS::INC), Operand(Box::new(Register(2))), Newline,
         Instruction(IS::MOV), Operand(Box::new(Address(0x5009.into()))), Operand(Box::new(RegisterAddress(1))), Comment, Newline,
         Instruction(IS::ADD), Operand(Box::new(SignedRegister(3))), Operand(Box::new(SignedImmediate((-5i16).into()))), Newline,
-        Instruction(IS::PUSH), Operand(Box::new(Str(String::from("mrraow~")))), Comment, Newline,
+        Instruction(IS::PUSH), Operand(Box::new(Str(String::from("mrrrp mrraow~")))), Comment, Newline,
         Newline,
         NewLabel(0xC7DEDB4632EEC24C), Newline,
             Instruction(IS::JMP), Operand(Box::new(Label(0xC7DEDB4632EEC24C))), Newline,
@@ -131,7 +132,7 @@ fn tokenize_pass4() {
         Op(Box::new(Instruction(IS::INC)), Box::new(Operands1(Box::new(Operand(Box::new(Register(2))))))), Newline,
         Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009.into())))), Box::new(Operand(Box::new(RegisterAddress(1))))))), Comment, Newline,
         Op(Box::new(Instruction(IS::ADD)), Box::new(Operands2(Box::new(Operand(Box::new(SignedRegister(3)))), Box::new(Operand(Box::new(SignedImmediate((-5i16).into()))))))),  Newline,
-        Op(Box::new(Instruction(IS::PUSH)), Box::new(Operands1(Box::new(Operand(Box::new(Str(String::from("mrraow~")))))))), Comment, Newline,
+        Op(Box::new(Instruction(IS::PUSH)), Box::new(Operands1(Box::new(Operand(Box::new(Str(String::from("mrrrp mrraow~")))))))), Comment, Newline,
         Newline,
         NewLabel(0xC7DEDB4632EEC24C), Newline,
             Op(Box::new(Instruction(IS::JMP)), Box::new(Operands1(Box::new(Operand(Box::new(Label(0xC7DEDB4632EEC24C))))))), Newline,
@@ -160,7 +161,7 @@ fn tokenize() {
         Op(Box::new(Instruction(IS::INC)), Box::new(Operands1(Box::new(Operand(Box::new(Register(2))))))), Newline,
         Op(Box::new(Instruction(IS::MOV)), Box::new(Operands2(Box::new(Operand(Box::new(Address(0x5009.into())))), Box::new(Operand(Box::new(RegisterAddress(1))))))), Comment, Newline,
         Op(Box::new(Instruction(IS::ADD)), Box::new(Operands2(Box::new(Operand(Box::new(SignedRegister(3)))), Box::new(Operand(Box::new(SignedImmediate((-5i16).into()))))))),  Newline,
-        Op(Box::new(Instruction(IS::PUSH)), Box::new(Operands1(Box::new(Operand(Box::new(Str(String::from("mrraow~")))))))), Comment, Newline,
+        Op(Box::new(Instruction(IS::PUSH)), Box::new(Operands1(Box::new(Operand(Box::new(Str(String::from("mrrrp mrraow~")))))))), Comment, Newline,
         Newline,
         NewLabel(0xC7DEDB4632EEC24C), Newline,
             Op(Box::new(Instruction(IS::JMP)), Box::new(Operands1(Box::new(Operand(Box::new(Label(0xC7DEDB4632EEC24C))))))), Newline,
@@ -179,7 +180,7 @@ fn assemble_pass1() {
         Line::Call(IC::try_new(IS::INC,  Arg::Reg(2),                          Arg::None).unwrap()),
         Line::Call(IC::try_new(IS::MOV,  Arg::Addr(0x5009.into()),             Arg::RegAddr(1)).unwrap()),
         Line::Call(IC::try_new(IS::ADD,  Arg::RegI(3),                         Arg::ImmI((-5i16).into())).unwrap()),
-        Line::Call(IC::try_new(IS::PUSH, Arg::String(String::from("mrraow~")), Arg::None).unwrap()),
+        Line::Call(IC::try_new(IS::PUSH, Arg::String(String::from("mrrrp mrraow~")), Arg::None).unwrap()),
         Line::Blank,
         Line::Label(0xC7DEDB4632EEC24C),
             Line::Call(IC::try_new(IS::JMP, Arg::Lbl(0xC7DEDB4632EEC24C), Arg::None).unwrap()),
@@ -193,7 +194,7 @@ fn assemble_pass2() {
     let pass1 = super::assemble_pass1(tokens).unwrap();
 
     assert_eq!(super::assemble_pass2(pass1).unwrap(), (
-        HashMap::from([(0x0000000000000000, 4), (0xC7DEDB4632EEC24C, 32)]),
+        HashMap::from([(0x0000000000000000, 4), (0xC7DEDB4632EEC24C, 38)]),
         vec![
             Line::Call(IC::try_new(IS::JMP, Arg::Lbl(0x0000000000000000), Arg::None).unwrap()),
             Line::Label(0x0000000000000000),
@@ -202,7 +203,7 @@ fn assemble_pass2() {
             Line::Call(IC::try_new(IS::INC,  Arg::Reg(2),              Arg::None).unwrap()),
             Line::Call(IC::try_new(IS::MOV,  Arg::Addr(0x5009.into()), Arg::RegAddr(1)).unwrap()),
             Line::Call(IC::try_new(IS::ADD,  Arg::RegI(3),             Arg::ImmI((-5i16).into())).unwrap()),
-            Line::Call(IC::try_new(IS::PUSH, Arg::String(String::from("mrraow~")), Arg::None).unwrap()),
+            Line::Call(IC::try_new(IS::PUSH, Arg::String(String::from("mrrrp mrraow~")), Arg::None).unwrap()),
             Line::Blank,
             Line::Label(0xC7DEDB4632EEC24C),
                 Line::Call(IC::try_new(IS::JMP, Arg::Lbl(0xC7DEDB4632EEC24C), Arg::None).unwrap()),
@@ -225,10 +226,10 @@ fn assemble_pass3() {
         0x16, 0b0001_0000, 0x_2,             // %ip=12; INC %cx
         0x01, 0b0010_0100, 0x09, 0x50, 0x_1, // %ip=17; MOV $0x5009 %bx
         0x10, 0b0101_0110, 0x_3, 0xFB, 0xFF, // %ip=22; ADD +%dx -15
-        0x02, 0b0111_0000, b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'\0', // %ip=32; PUSH "mrraow~"
+        0x02, 0b0111_0000, b'm', b'r', b'r', b'r', b'p', b' ', b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'\0', // %ip=38; PUSH "mrrrp mrraow~"
         // _test:
-        0x20, 0b0011_0000, 32, 0,            // %ip=36; JMP _test
-        0xFF, 0b0000_0000,                   // %ip=38; HLT
+        0x20, 0b0011_0000, 38, 0,            // %ip=42; JMP _test
+        0xFF, 0b0000_0000,                   // %ip=44; HLT
     ])
 }
 
@@ -241,9 +242,9 @@ fn assemble() {
         0x16, 0b0001_0000, 0x_2,             // %ip=12; INC %cx
         0x01, 0b0010_0100, 0x09, 0x50, 0x_1, // %ip=17; MOV $0x5009 %bx
         0x10, 0b0101_0110, 0x_3, 0xFB, 0xFF, // %ip=22; ADD +%dx -15
-        0x02, 0b0111_0000, b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'\0', // %ip=32; PUSH "mrraow~"
+        0x02, 0b0111_0000, b'm', b'r', b'r', b'r', b'p', b' ', b'm', b'r', b'r', b'a', b'o', b'w', b'~', b'\0', // %ip=38; PUSH "mrrrp mrraow~"
         // _test:
-        0x20, 0b0011_0000, 32, 0,            // %ip=36; JMP _test
-        0xFF, 0b0000_0000,                   // %ip=38; HLT
+        0x20, 0b0011_0000, 38, 0,            // %ip=42 JMP _test
+        0xFF, 0b0000_0000,                   // %ip=44; HLT
     ]);
 }
